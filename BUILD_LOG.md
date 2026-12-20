@@ -20,7 +20,14 @@ Imagine someone hands you 200 photos of a room, shuffled. You could still work o
 
 Then each dot becomes a soft blob of color. The program draws the scene from where a photo was taken, compares it with the photo, and nudges every blob to shrink the difference. It does that 7,000 times, splitting blobs where more detail is needed and removing ones that don't help.
 
-![The photos, where each was taken, and the finished scene](docs/how-it-works.jpg)
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/how-it-works-phone-dark.webp">
+  <source media="(max-width: 600px)" srcset="docs/how-it-works-phone-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.webp">
+  <img alt="Four steps. 1: nine photos of a garden table. 2: a cloud of colored points seen from above, ringed by blue dots where the photos were taken. 3: one view of the table drawn as points, then as solid blobs, then as the finished scene. 4: the left half of a real photo joined to the right half of the same view drawn from the scene, marked 30.5 dB." src="docs/how-it-works-light.webp" width="100%">
+</picture>
+</p>
 
 ## What went wrong
 

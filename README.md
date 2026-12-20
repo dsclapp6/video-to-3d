@@ -2,20 +2,40 @@
 
 Turn a video into a 3D scene you can fly through.
 
-[![Flying around a garden table, seen from places no photo was taken](demo/demo.webp)](demo/demo.mp4)
+<a href="demo/demo.mp4"><img src="demo/demo.webp" alt="Flying around a garden table, seen from places no photo was taken" width="100%"></a>
 
 No camera took this shot. The scene was built from 185 ordinary photos of a garden table, and every frame here is drawn from a viewpoint in between them.
 
-The photos are from a **public dataset**, Mip-NeRF 360. Both versions were also tested on four public phone clips. The biggest limit: the scene holds up near where the camera went and falls apart far from it.
+The photos are from a **public dataset**, Mip-NeRF 360. Both the Mac program and the website were also tested on four public phone clips. The biggest limit: the scene holds up near where the camera went and falls apart far from it.
+
+**Try it in your browser: [splat.darioushclapp.com](https://splat.darioushclapp.com).** Film something with your camera, or pick a video, and the scene grows while you watch. The video stays on your device.
 
 ## How it works
 
-![Three steps: the photos, where each one was taken, and the finished scene](docs/how-it-works.jpg)
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/how-it-works-phone-dark.webp">
+  <source media="(max-width: 600px)" srcset="docs/how-it-works-phone-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.webp">
+  <img alt="Four steps. 1: nine photos of a garden table. 2: a cloud of colored points seen from above, ringed by blue dots where the photos were taken. 3: one view of the table drawn as points, then as solid blobs, then as the finished scene. 4: the left half of a real photo joined to the right half of the same view drawn from the scene, marked 30.5 dB." src="docs/how-it-works-light.webp" width="100%">
+</picture>
+</p>
 
 1. **Pick sharp frames.** The video is cut into 200 equal time slots and the sharpest frame in each is kept.
-2. **Find the camera.** The same small details are found in many frames. That is enough to work out where the camera was each time, and where those details sit in space. This is called structure-from-motion.
-3. **Grow the scene.** Each point becomes a small, soft, see-through blob of color, called a Gaussian splat. The blobs are moved, resized, recolored and multiplied until they match the frames.
-4. **Check it.** One frame in eight is kept out of step 3. The scene is drawn from that frame's position and compared with the real picture.
+2. **Find the camera.** The same small details are found in many frames. That is enough to work out where the camera was each time, and where those details sit in space. This is called structure-from-motion. In the picture, each blue dot is one photo's position.
+3. **Grow the scene.** Each point becomes a small, soft, see-through blob of color, called a Gaussian splat. The blobs are moved, resized, recolored and multiplied until they match the frames. The picture shows one view three ways: the points it starts from, a sample of the blobs drawn solid, and the finished scene.
+4. **Check it.** One frame in eight is kept out of step 3. The scene is drawn from that frame's position and compared with the real picture. Here the left half is the photo and the right half is drawn. This view scores 30.5 dB, and the 24 test photos average 29.3 ([what that means](#accuracy-and-limits)).
+
+### How many photos does it take?
+
+<p>
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/how-many-photos-phone.webp">
+  <img alt="The same view of the garden table drawn from scenes built with 3, 6, 12 and 24 photos. With 3 it is shreds. With 6 and 12 the table is there but the ground is torn. With 24 it looks whole." src="docs/how-many-photos.webp" width="100%">
+</picture>
+</p>
+
+None of these four scenes was trained on a photo from this spot. The garden was the easiest of three places I tested, with 3 to 50 photos each, and their camera positions came from the full set of photos. With 3 or 6 photos, every place came apart somewhere. It took 24 to 50, all the way around, to look believable. [The full test](docs/how-many-cameras.md) has the scores and more pictures.
 
 ## Try it
 
@@ -52,9 +72,7 @@ If part of a video can't be lined up, the program names the seconds to film agai
 
 ## In the browser
 
-The [website](web/) does a lighter version of this with nothing to install. You film with your camera or pick a video, and the scene grows while you watch. The video stays on your device.
-
-The browser version is separate code, all written for this project: the camera tracker, the trainer (on WebGPU, which lets a web page use the graphics chip) and the 3D view. It differs from the Mac program in three ways:
+The [website](https://splat.darioushclapp.com) does a lighter version of this with nothing to install. It is separate code (in [web/](web/)), all written for this project: the camera tracker, the trainer (on WebGPU, which lets a web page use the graphics chip) and the 3D view. It differs from the Mac program in three ways:
 
 - It works at 640 pixels wide, with about 56,000 to 140,000 splats and one color per splat from every side. The Mac program keeps more detail and lets shine change as you move.
 - It finishes about a minute after you pick a video, and it is less sharp. On the garden it scores 27.7 dB where the Mac program scores 29.3.
@@ -81,7 +99,8 @@ PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 
 - **Shiny, see-through or blank surfaces** confuse step 2.
 - **A video filmed with the phone turned can open on its side.** Two of the four phone clips did in the Mac viewer. Press **Turn upright** until it stands; the viewer remembers.
 - **There is no real size.** Video can't tell a room from a doll's house.
-- **It needs many viewpoints.** I tested three scenes with 3 to 50 photos each. With 3 or 6 photos they came apart. It took 24 to 50, all the way around, to look believable. [The full test](docs/how-many-cameras.md) has the pictures.
+- **It needs many viewpoints.** The places I tested took 24 to 50 photos to look believable, taken all the way around.
+- **The website has not run on a real phone yet.** It has only been tested at phone size on a Mac.
 
 ## The story
 
