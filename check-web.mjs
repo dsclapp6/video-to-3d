@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { bundle, findPose, identity, level, nudge, project } from "./web/geometry.js";
 import { pyramid, slide } from "./web/tracker.js";
+import { shuffle } from "./web/view.js";
 
 let s = 1;
 const random = () => (s = (s * 16807) % 2147483647) / 2147483647 - .5;
@@ -49,5 +50,11 @@ const held = turned => Array.from({ length: 9 }, (_, i) => {
 for (const [turned, quarters] of [[0, 0], [1, 3]]) {
   const error = Math.acos(-level(held(turned), quarters)[1]) * 180 / Math.PI;
   assert(error < 3, `"up" is off by ${error.toFixed(1)} degrees`);
+}
+// mixing up the dots keeps every one of them, bit for bit
+for (const n of [1, 2, 1000, 1001]) {
+  const bits = Uint32Array.from({ length: n * 12 }, (_, i) => i % 12 === 3 ? 0xffc00000 + (i / 12 | 0) : i), mixed = new Uint32Array(shuffle(new Float32Array(bits.buffer)).buffer);
+  const row = (a, i) => a.slice(i * 12, i * 12 + 12).join(), rows = a => Array.from({ length: n }, (_, i) => row(a, i)).sort().join("|");
+  assert.equal(rows(mixed), rows(bits));
 }
 console.log("all checks passed");

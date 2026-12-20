@@ -4,6 +4,7 @@
 const VERTEX = /* glsl */`#version 300 es
 precision highp float; precision highp int;
 uniform highp sampler2D spots; uniform mat4 view; uniform vec4 lens; uniform vec2 screen; uniform float reveal;
+uniform vec4 cloud, arrive;   // the loose cloud's middle and size; dots in place, dots on the way, loose dots to show, seconds
 in vec2 corner; in uint which;
 out vec2 at; out vec4 tint;
 mat3 turn(vec4 q) {
@@ -13,8 +14,24 @@ mat3 turn(vec4 q) {
               2. * (x * z + w * y), 2. * (y * z - w * x), 1. - 2. * (x * x + y * y));
 }
 vec4 spot(int k) { int i = int(which) * 3 + k; return texelFetch(spots, ivec2(i % 3072, i / 3072), 0); }
+vec3 chance(uint n) {   // three numbers from 0 to 1 that depend only on the dot's number
+  uvec3 v = uvec3(n, n + 7919u, n + 104729u) * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return vec3(v >> 8) / 16777216.;
+}
 void main() {
   vec4 a = spot(0), b = spot(1), q = spot(2);   // place + packed color, size + opacity, turn
+  bool dust = b.x == 0.;   // a loose dot that belongs to no scene yet
+  float g = dust ? 0. : smoothstep(0., 1., (arrive.x - float(which)) / arrive.y), gold = 1. - smoothstep(.35, .95, g);
+  if (dust) q = vec4(0, 0, 0, 1);
+  if (g < 1. && b.w > 0.) {
+    vec3 h = chance(which), high = -vec3(view[0].y, view[1].y, view[2].y);
+    float t = h.x * 6.2832, c = h.y * 2. - 1., s = cloud.w * (.0011 + .0035 * pow(h.z, 9.));
+    vec3 off = cloud.w * pow(h.z, .4) * vec3(sqrt(1. - c * c) * vec2(cos(t), sin(t)), c).xzy;
+    off += cloud.w * .05 * sin(arrive.w * vec3(.31, .23, .27) + h.zxy * 40.);
+    a.xyz = mix(cloud.xyz + off, a.xyz, g) + cross(high, off) * g * (1. - g);
+    b = vec4(mix(vec3(s), b.xyz, g * g), mix(float(which) < arrive.z ? .85 : 0., b.w, g));
+  }
   vec3 p = (view * vec4(a.xyz, 1)).xyz;
   gl_Position = vec4(0, 0, 2, 1);
   if (p.z < .04 || b.w <= 0.) return;
@@ -32,7 +49,8 @@ void main() {
   uint c = floatBitsToUint(a.w);
   at = corner * 3.;
   tint = vec4(float(c & 255u), float((c >> 8) & 255u), float((c >> 16) & 255u), 0) / 255.;
-  tint.a = b.w * clamp((reveal - length(a.xyz - vec3(0, 0, 1)) * .2) * 3., 0., 1.);
+  tint.rgb = mix(tint.rgb, vec3(1., .74, .34) * (.6 + .5 * chance(which).y), gold);
+  tint.a = b.w * mix(1., clamp(4. / big, .08, 1.), gold) * clamp((reveal - length(a.xyz - vec3(0, 0, 1)) * .2) * 3., 0., 1.);
 }`;
 const FRAGMENT = /* glsl */`#version 300 es
 precision highp float;
@@ -48,7 +66,7 @@ export class View {
   constructor(canvas) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("This browser cannot show 3D graphics (WebGL 2 is missing or turned off).");
-    Object.assign(this, { canvas, gl, count: 0, shown: 0, scale: 1, reveal: 99, path: null });
+    Object.assign(this, { canvas, gl, count: 0, shown: 0, scale: 1, reveal: 99, path: null, real: 0, settled: 0, band: 1, crowd: 30000, cloud: [0, 0, 1, 1], time: 0 });
     this.program = this.build(VERTEX, FRAGMENT, ["corner", "which"]);
     this.lines = this.build(...LINES, ["place"]);
     this.shape = gl.createVertexArray();
@@ -84,10 +102,14 @@ export class View {
   fill(kind, buffer, data, use = this.gl.STATIC_DRAW) { this.gl.bindBuffer(kind, buffer); this.gl.bufferData(kind, data, use); }
 
   // data: 12 numbers per splat: place, color (RGB packed in 4 bytes), size, opacity, turn (a quaternion)
-  set(data) {
-    const gl = this.gl, n = data.length / 12, rows = Math.ceil(n / 1024) || 1, full = new Float32Array(rows * 1024 * 12), places = new Float32Array(n * 3);
+  // dust: fill up to this many dots with loose ones
+  set(data, dust = 0) {
+    this.real = data.length / 12;
+    this.settled = Math.min(this.settled, this.full);
+    const gl = this.gl, n = Math.max(this.real, dust), rows = Math.ceil(n / 1024) || 1, full = new Float32Array(rows * 1024 * 12), places = new Float32Array(n * 3);
     full.set(data);
-    for (let i = 0; i < n; i++) places.set(data.subarray(i * 12, i * 12 + 3), i * 3);
+    for (let i = this.real; i < n; i++) full[i * 12 + 7] = 1;
+    for (let i = 0; i < this.real; i++) places.set(data.subarray(i * 12, i * 12 + 3), i * 3);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 3072, rows, 0, gl.RGBA, gl.FLOAT, full);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
@@ -97,6 +119,8 @@ export class View {
     this.worker.postMessage({ places }, [places.buffer]);
     this.dirty = true;
   }
+  get full() { return this.real ? this.real + this.band : 0; }   // `settled` when every dot is in place
+  get loose() { return this.count > this.real || this.settled < this.full; }
   setPath(places) { this.path = places?.length ? places.length / 3 : 0; if (this.path) this.fill(this.gl.ARRAY_BUFFER, this.trackData, Float32Array.from(places), this.gl.DYNAMIC_DRAW); this.dirty = true; }
 
   // T: world to camera (see geometry.js). `zoom`: focal length as a share of the picture's height.
@@ -107,7 +131,7 @@ export class View {
       this.worker.postMessage({ look });
     }
     gl.viewport(0, 0, w, h);
-    gl.clearColor(.055, .067, .09, 1);
+    gl.clearColor(.071, .059, .043, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -116,6 +140,7 @@ export class View {
     if (this.shown) {
       const at = ready(this.program);
       gl.uniform1i(at.spots, 0); gl.uniform1f(at.reveal, this.reveal);
+      gl.uniform4f(at.cloud, ...this.cloud); gl.uniform4f(at.arrive, this.settled, this.band, this.crowd, this.time);
       gl.bindTexture(gl.TEXTURE_2D, this.texture);
       gl.bindVertexArray(this.shape);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.shown);
@@ -123,7 +148,7 @@ export class View {
     if (this.path) {
       const at = ready(this.lines);
       gl.bindVertexArray(this.track);
-      gl.uniform4f(at.ink, .345, .651, 1, 1); gl.uniform1f(at.dot_, 1);
+      gl.uniform4f(at.ink, .961, .722, .290, 1); gl.uniform1f(at.dot_, 1);
       gl.drawArrays(gl.LINE_STRIP, 0, this.path);
       gl.uniform1f(at.dot_, Math.max(6, h / 90));
       gl.drawArrays(gl.POINTS, this.path - 1, 1);
@@ -135,6 +160,16 @@ export class View {
 // ---- the scene file: 16 bytes per splat, in blocks of 256 neighbors, gzipped ----
 // header: count. Then per block 6 floats (corner and size of its box). Then columns: place 3 x 2 bytes, size 3, turn 3, color 3, opacity 1.
 const SMALL = -12, LARGE = 4;   // log sizes
+
+// Neighbors in the file are neighbors in space. Mixed up, the dots gather everywhere at once.
+export function shuffle(data) {
+  const colors = new Uint32Array(data.buffer), out = new Uint32Array(data.length), n = data.length / 12;   // whole numbers, so no packed color changes on the way
+  let step = Math.floor(n * .618) || 1;
+  const shared = (a, b) => b ? shared(b, a % b) : a;
+  while (shared(step, n) > 1) step++;   // sharing no factor with n, the steps visit every dot once
+  for (let i = 0; i < n; i++) { const k = i * step % n * 12; out.set(colors.subarray(k, k + 12), i * 12); }
+  return new Float32Array(out.buffer);
+}
 
 export async function unpack(response) {
   const data = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();

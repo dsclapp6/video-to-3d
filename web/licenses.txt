@@ -10,6 +10,11 @@ by Otto Seiskari and Jerry Ylilammi (https://zenodo.org/records/10848124), CC BY
 removed, and a screen on the wall was painted over, because it showed a Wi-Fi password;
 example.bin is the 3D scene this site made from it. Both are shared under the same license, CC BY-SA 4.0.
 
+example.webp: one frame of that clip, straightened by this site's tracker. Also under CC BY-SA 4.0.
+
+young-serif.woff2: Young Serif, SIL Open Font License 1.1, the Latin characters. Copyright 2023 The Young Serif Project
+Authors (https://github.com/noirblancrouge/YoungSerif). The license text at the end of this file covers it too.
+
 atkinson.woff2: Atkinson Hyperlegible Next, SIL Open Font License 1.1. Changed: reduced to the characters
 this site uses. The text of the license follows.
 

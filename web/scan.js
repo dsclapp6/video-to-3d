@@ -31,10 +31,10 @@ export class Scan {
     if (this.ended) return this.splats?.destroy();
     if (this.splats) {
       this.splats.view = this.splats.canvas(w, h, true);
-      this.splats.lost.then(() => { if (!this.ended) this.fail("The graphics chip stopped answering, usually because it ran out of memory. Close other tabs and try a shorter clip."); });
+      this.splats.lost.then(() => { if (!this.ended) this.fail("Your device ran out of memory, so try a shorter clip."); });
     }
     this.worker = new Worker(new URL("track-worker.js", import.meta.url), { type: "module" });
-    this.worker.onerror = e => this.fail(`The tracker stopped: ${e.message ?? "unknown error"}`);
+    this.worker.onerror = e => this.fail("The scan stopped, so please try again.");
     this.worker.postMessage({ start: { w, h } });
     const canvas = new OffscreenCanvas(w, h), ctx = canvas.getContext("2d", { willReadFrequently: true });
     let last = -1, waiting = false, answered = null;
@@ -63,7 +63,7 @@ export class Scan {
         if ((this.poses?.length ?? 0) >= MAX_PHOTOS) this.stop();
       }
     };
-    this.train().catch(e => { if (!this.ended) this.fail(`Training stopped: ${e.message}`); });
+    this.train().catch(e => { if (!this.ended) this.fail("The scan stopped, so please try again."); });
     if (this.live) {   // the camera won't wait: frames that arrive while the tracker is busy are dropped
       const onFrame = (_, meta) => {
         if (this.ended || this.closing) return;
@@ -74,12 +74,12 @@ export class Scan {
       return video.play();
     }
     // a file is stepped through, so no frame is lost on a slow device or in a hidden tab
-    const seek = t => new Promise((ok, no) => { video.onseeked = ok; video.onerror = () => no(new Error("the video could not be read to the end")); video.currentTime = t; });
+    const seek = t => new Promise((ok, no) => { video.onseeked = ok; video.onerror = () => no(new Error("The video could not be read to the end.")); video.currentTime = t; });
     if (!Number.isFinite(video.duration)) await seek(1e6);   // some recordings don't say how long they are until asked for the end
     const end = Math.min(Number.isFinite(video.duration) ? video.duration : video.currentTime, MAX_SECONDS);
     for (let t = 0; t < end && !this.closing && !this.ended; t += 1 / PER_SECOND) {
       await seek(t + .001);
-      if (Math.abs(video.currentTime - t) > .5) throw new Error("this video can't be read frame by frame. Try saving it as MP4 first.");
+      if (Math.abs(video.currentTime - t) > .5) throw new Error("This browser can't play that video.");
       if (waiting) await new Promise(ok => answered = ok);
       if (this.closing || this.ended) return;
       this.share = t / end;
@@ -100,8 +100,8 @@ export class Scan {
     this.worker.terminate();
     if (this.ended) return;
     if (result.keys.length < 6) return this.fail(this.began
-      ? "The camera was lost almost straight away. Film a little slower, in good light, and keep part of the last view in the picture."
-      : "Nothing could be placed in 3D. Step sideways instead of turning on the spot, and film something with visible detail.");
+      ? "The camera got lost, so film a little slower."
+      : "Step sideways while you film, so depth shows.");
     this.poses = result.keys.map(k => k.T);
     this.cloud = result.cloud;
     this.incoming = result.keys;

@@ -1,11 +1,12 @@
 import { add, center, cross, dot, level, solve, toCamera, unit } from "./geometry.js";
-import { View, unpack } from "./view.js";
+import { View, shuffle, unpack } from "./view.js";
 import { Scan, ply } from "./scan.js";
 
 const $ = id => document.getElementById(id), stage = $("stage"), video = $("video");
 const touch = matchMedia("(pointer: coarse)").matches, small = touch || innerWidth < 800 || (navigator.deviceMemory ?? 8) < 8;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const say = (title, detail = "") => { $("title").textContent = title; $("detail").textContent = detail; };
+const say = (text, count = "") => { if ($("title").textContent !== text) $("title").textContent = text; $("count").textContent = count; };
+const nap = ms => new Promise(ok => setTimeout(ok, ms)), DUST = 30000;
 
 // ---- walking around ----
 // The camera circles `target`. Controls move `goal`, and `now` eases after it.
@@ -65,8 +66,8 @@ function keys(dt) {
 
 // ---- drawing ----
 let view, quality = Math.min(devicePixelRatio, small ? 1.5 : 2), slow = 0, last = 0, visible = true;
-try { view = new View(canvas); } catch (e) { say("The 3D view can't start.", e.message); }
-canvas.addEventListener("webglcontextlost", () => { view = null; leave(); buttons([]); say("The 3D view was stopped by the browser.", "Reload the page to start it again."); });
+try { view = new View(canvas); } catch { stage.classList.add("flat"); $("start").hidden = true; stage.dataset.mode = "scene"; say("This browser can't show 3D graphics."); }
+canvas.addEventListener("webglcontextlost", () => { view = null; leave(); buttons([]); stage.dataset.mode = "scene"; say("Reload the page to restart the 3D view."); });
 new IntersectionObserver(([e]) => visible = e.isIntersecting).observe(stage);
 function frame(t) {
   requestAnimationFrame(frame);
@@ -75,6 +76,7 @@ function frame(t) {
   if (!visible || !view) return;
   keys(dt);
   if (sway) { sway.t += dt; goal.yaw = sway.yaw + (sway.wide ? sway.t * .12 : Math.sin(sway.t * .35) * sway.arc); goal.pitch = sway.pitch + Math.sin(sway.t * .23) * (sway.wide ? .07 : .05); }
+  gather(dt);
   const k = 1 - Math.exp(-dt * (following ? 4 : 10));
   let far = 0;
   for (const n of ["yaw", "pitch", "dist"]) { const d = goal[n] - now[n]; far += Math.abs(d); now[n] += d * k; }
@@ -87,53 +89,59 @@ function frame(t) {
   if (slow > 1 && quality > .6) { quality *= .75; slow = 0; }
 }
 requestAnimationFrame(frame);
+// loose dots on their way into the scene: a ready-made one takes a few seconds, a scan's new dots set off as they are made
+let arriving = null;
+function gather(dt) {
+  view.cloud = [...now.target, now.dist * 1.5];
+  if (!view.loose) return;
+  if (still) { view.settled = view.full; view.dirty = true; return; }
+  view.time += dt;
+  view.dirty = true;
+  if (arriving?.load) {
+    const share = arriving.share = Math.min(1, arriving.share + (view.real ? dt / 5.5 : 0)), rest = (1 - share) ** 3;
+    view.settled = view.full * Math.max(0, share * 1.2 - .2);
+    if (share === 1) view.settled = view.full;
+    if (sway) goal.dist = sway.dist * (1 + .45 * rest);
+  } else {
+    view.settled += (view.full - view.settled) * (1 - Math.exp(-dt * 1.4));
+    if (view.full - view.settled < view.band * .01) view.settled = view.full;
+  }
+}
 
 // ---- ready-made scenes ----
-const SCENES = {
-  garden: { files: small ? ["garden-small.bin"] : ["garden-small.bin", "garden.bin"], label: "Garden.",
-    text: "Built from 185 photos, trained ahead of time. Drag to look around.", credit: ["Photos: ", ["Mip-NeRF 360", "https://jonbarron.info/mipnerf360/"], ", Barron et al., CC BY 4.0"], wide: true,
-    up: unit([.0873, -.8966, -.4341]), zoom: 1.05, start: { target: [0, .27, .24], yaw: 0, pitch: .42, dist: .8 } },
-  example: { files: ["example.bin"], clip: "example.mp4", label: "A phone scan, made on this page.", text: "The video is on the right, the 3D scene is behind it.", arc: .3,
-    credit: ["Video: ", ["Spectacular AI smartphone dataset", "https://zenodo.org/records/10848124"], ", O. Seiskari and J. Ylilammi, ", ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"], ". Changed: made smaller, sound removed, wall screen painted over. The scene made from it is under the same license."],
-    up: [-0.04, -0.998, -0.048], zoom: 1.15, start: { target: [-0.072, -0.13, 0.946], yaw: -3.129, pitch: 0.267, dist: 1.2 } },
-};
-let loading = 0, scan = null, current = null, data = null, showing = null;
-function credit(parts) { $("credit").replaceChildren(...(parts ?? []).map(p => typeof p === "string" ? p : Object.assign(document.createElement("a"), { textContent: p[0], href: p[1] }))); }
-function buttons(which) {
-  for (const id of ["start", "during", "after"]) $(id).hidden = ![].concat(which).includes(id);
-  $("garden").setAttribute("aria-pressed", showing === "garden");
-  $("example").textContent = showing === "example" ? "Watch it being built" : "Example scan";
-}
-async function show(name) {
-  const s = SCENES[name], ticket = ++loading;
+const GARDEN = { up: unit([.0873, -.8966, -.4341]), zoom: 1.05, start: { target: [0, .27, .24], yaw: 0, pitch: .42, dist: .8 } };
+let loading = 0, scan = null, current = null, data = null;
+function buttons(which) { for (const id of ["start", "during", "after"]) $(id).hidden = id !== which; }
+async function garden() {
+  if (!view) return;
+  const ticket = ++loading;
   leave();
-  showing = name;
-  if (name !== "garden") $("poster").classList.add("gone");
-  stage.dataset.mode = "scene";
+  stage.dataset.mode = "idle";
   buttons("start");
-  credit(s.credit);
-  say(s.label, "Loading…");
-  ({ up, zoom } = s);
-  goal = structuredClone(s.start); jump();
-  sway = still ? null : { ...goal, t: 0, wide: s.wide, arc: s.arc };
-  view?.setPath(null);
-  view?.set(new Float32Array(0));
-  if (s.clip) { $("camera").hidden = false; video.src = s.clip; video.loop = true; video.play().catch(() => {}); }
-  for (const f of s.files) {
+  say("");
+  ({ up, zoom } = GARDEN);
+  goal = structuredClone(GARDEN.start); jump();
+  sway = still ? null : { ...goal, t: 0, wide: true };
+  following = null;
+  arriving = { load: true, share: 0 };
+  Object.assign(view, { settled: 0, band: 80000, crowd: DUST });
+  view.setPath(null);
+  view.set(new Float32Array(0), still ? 0 : DUST);
+  for (const f of small ? ["garden-small.bin"] : ["garden-small.bin", "garden.bin"]) {
     try {
       const r = await fetch(f);
-      if (!r.ok) throw new Error(`error ${r.status}`);
-      const d = await unpack(r);
+      if (!r.ok) throw 0;
+      const d = shuffle(await unpack(r));
+      while (view?.real && view.loose && ticket === loading) await nap(100);   // swap in the sharper one only once the first has settled
       if (ticket !== loading) return;
-      view.set(d);
-      $("poster").classList.add("gone");
-      say(s.label, s.text);
-    } catch (e) { if (ticket === loading && view && !view.count) say("The scene didn't load.", `Check your connection and try again (${e.message}).`); return; }
+      view?.set(d);
+      stage.classList.add("ready");
+    } catch { if (ticket === loading && view && !view.real) problem("The garden didn't load."); return; }
   }
 }
 
 // ---- scanning ----
-const FILMING = { starting: ["Step slowly sideways.", "Looking for depth…"], tracking: ["Got it.", "Keep moving around it, slowly."], lost: ["Lost the way.", "Point back at something you already filmed."] };
+const FILMING = { starting: "Step slowly sideways.", tracking: "Keep circling, slowly.", lost: "Point back at something you filmed." };
 function leave() {   // let go of whatever is running
   if (scan) scan.close();
   scan = null;
@@ -153,18 +161,19 @@ function leave() {   // let go of whatever is running
 }
 let lock = null;
 async function begin(live) {
-  $("poster").classList.add("gone");
+  stage.classList.add("ready");
   $("camera").hidden = false;
-  stage.dataset.mode = "starting";
-  sway = null; following = true; up = [0, -1, 0]; turned = 0; zoom = 1.15; showing = null;
+  stage.dataset.mode = live ? "starting" : "scanning";
+  sway = null; following = true; up = [0, -1, 0]; turned = 0; zoom = 1.15;
   goal = { target: [0, 0, 1], yaw: 0, pitch: 0, dist: 1.3 };
-  view?.set(new Float32Array(0)); view?.setPath(null);
+  arriving = null;
+  if (view) { Object.assign(view, { settled: 0, band: 12000, crowd: Infinity }); view.set(new Float32Array(0), DUST); view.setPath(null); }
   buttons("during");
-  $("stop").textContent = live ? "Stop filming" : "That's enough";
+  $("stop").textContent = "Finish now";
   lock = await navigator.wakeLock?.request("screen").catch(() => null);
   const mine = scan = new Scan(video, { live, small, gpu: !!navigator.gpu, on: {
     state: s => scan === mine && progress(s, live),
-    scene: d => { if (scan !== mine) return; data = d; view?.set(d); if (d.length && stage.dataset.mode === "starting") stage.dataset.mode = "scanning"; },
+    scene: d => { if (scan !== mine) return; data = d; view?.set(d, DUST); if (d.length && stage.dataset.mode === "starting") stage.dataset.mode = "scanning"; },
     pose: (T, poses) => { if (scan === mine) follow(T, poses); },
     dots: (d, w, h) => { if (scan === mine) dots(d, w, h); },
   } });
@@ -196,7 +205,7 @@ function dots(d, w, h) {
   const outer = c.getBoundingClientRect(), kx = w / outer.width, ky = h / outer.height;
   g.setTransform(s * kx, 0, 0, s * ky, (box.left - outer.left + (box.width - w * s) / 2) * kx, (box.top - outer.top + (box.height - h * s) / 2) * ky);
   for (const on of [0, 1]) {
-    g.fillStyle = on ? "#58a6ff" : "#ffffffb0";
+    g.fillStyle = on ? "#f5b84a" : "#ffffffb0";
     g.beginPath();
     for (let i = 0; i < d.length; i += 3) if (d[i + 2] === on) { g.moveTo(d[i] + 3, d[i + 1]); g.arc(d[i], d[i + 1], on ? 3 : 2, 0, 7); }
     g.fill();
@@ -209,14 +218,14 @@ function progress(s, live) {
   bar.hidden = false;
   if (s.progress == null) bar.removeAttribute("value"); else bar.value = s.progress;
   if (s.phase === "starting" || s.phase === "scanning") {
-    if (live) { bar.hidden = true; say(...FILMING[s.tracking]); if (s.photos) $("detail").textContent += ` ${s.photos} photos so far.`; }
-    else say("Finding the camera.", s.tracking === "lost" ? "Lost it here, looking for a place it knows…" : s.photos ? `${s.photos} photos placed in 3D.` : "Looking for sideways movement…");
+    if (live) { bar.hidden = true; say(FILMING[s.tracking]); }
+    else say("Following the camera.");
   } else {
     stage.dataset.mode = "scanning";
     $("camera").hidden = true;
     view?.setPath(null);
     $("stop").hidden = true;
-    say(s.phase === "finishing" ? "Straightening the path…" : "Sharpening.", s.splats ? `${s.splats.toLocaleString("en")} splats. You can already look around.` : "");
+    say("Building your scene.", s.splats ? `${s.splats.toLocaleString("en")} dots` : "");
   }
 }
 function finished(s) {
@@ -224,58 +233,55 @@ function finished(s) {
   $("progress").hidden = true;
   $("stop").hidden = false;
   buttons("after");
-  const missed = s.lost > .1 ? ` It lost the camera for ${Math.round(s.lost * 100)}% of the video, so that part is missing.` : "";
-  say("Done.", (s.trained ? `${s.photos} photos, ${s.splats.toLocaleString("en")} splats. Drag to look around.` : "A rough sketch: this browser has no WebGPU, so the scene could not be trained.") + missed);
+  view?.set(data);
+  say(!s.trained ? "This browser can only sketch the scene." : s.lost > .1 ? `The camera got lost for ${Math.round(s.lost * 100)}% of the video.` : "Step inside.");
   if (following) { following = null; up = level(track = scan.poses); home(track); sway = still ? null : { ...goal, t: 0, arc: .25 }; }
   const keep = data;
   scan = null; leave(); data = keep;
 }
-function problem(message) { leave(); $("stop").hidden = false; stage.dataset.mode = "scene"; buttons("start"); say("That didn't work.", message); }
+function problem(message) { leave(); arriving = null; view?.setPath(null); $("stop").hidden = false; stage.dataset.mode = "error"; buttons("start"); say(message); }
 
 $("film").onclick = async () => {
-  if (!navigator.mediaDevices?.getUserMedia || !video.requestVideoFrameCallback) return say("No camera here.", "This browser doesn't offer one. You can use a video instead.");
-  loading++; leave(); say("Waiting for the camera…", "Your browser will ask for permission.");
+  if (!navigator.mediaDevices?.getUserMedia || !video.requestVideoFrameCallback) return problem("This browser has no camera to offer.");
+  loading++; leave(); stage.dataset.mode = "scene"; buttons(null); say("Allow the camera to start filming.");
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } } });
     video.srcObject = stream;
     stream.getVideoTracks()[0].onended = () => scan?.stop();
-    await new Promise((ok, no) => { video.onloadedmetadata = ok; video.onerror = () => no(new Error("the camera sent no picture")); });
-    credit(null);
+    await new Promise((ok, no) => { video.onloadedmetadata = ok; video.onerror = () => no(0); });
     begin(true);
   } catch (e) {
-    problem(e.name === "NotAllowedError" ? "The camera is blocked. Allow it in your browser's settings for this site, or use a video instead."
-      : e.name === "NotFoundError" ? "No camera found. You can use a video instead." : `The camera couldn't start: ${e.message}.`);
+    problem(e.name === "NotAllowedError" ? "Your browser blocked the camera."
+      : e.name === "NotFoundError" ? "No camera was found." : "The camera couldn't start.");
   }
 };
-async function open(src, label) {
+async function open(src) {
   const ticket = ++loading;
   leave();
-  say("Opening the video…");
-  const bad = "This browser can't play that file. MP4 (H.264) works everywhere; iPhone videos open best in Safari.";
+  stage.dataset.mode = "scene"; buttons(null); say("Opening the video.");
+  const bad = "This browser can't play that video.";
   try {
-    if (typeof src === "string") src = await (await fetch(src)).blob();   // whole file first: jumping around in it needs that
+    if (typeof src === "string") { const r = await fetch(src).catch(() => null); if (!r?.ok) throw new Error("The example didn't load."); src = await r.blob(); }   // whole file first: jumping around in it needs that
     if (ticket !== loading) return;
     video.src = current = URL.createObjectURL(src);
     await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error(bad)); video.load(); });
     if (!video.videoWidth) throw new Error(bad);
-    if (video.duration < 2) throw new Error("That clip is too short. Film for at least 5 seconds while stepping sideways.");
-    credit(label ? SCENES.example.credit : null);
+    if (video.duration < 2) throw new Error("Film for at least five seconds.");
     begin(false);
-  } catch (e) { problem(e.message); }
+  } catch (e) { if (ticket === loading) problem(e.message); }
 }
 $("file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) open(f); };
 addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop"); });
 addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
 addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("drop"); const f = e.dataTransfer.files[0]; if (f) open(f); });
 $("stop").onclick = () => scan?.stop();
-$("cancel").onclick = () => { $("stop").hidden = false; show("garden"); };
-$("garden").onclick = () => show("garden");
-$("example").onclick = () => showing === "example" ? open(SCENES.example.clip, true) : show("example");
+$("cancel").onclick = () => { $("stop").hidden = false; garden(); };
+$("pick").onclick = () => $("file").click();
+$("example").onclick = () => { stage.scrollIntoView({ behavior: still ? "auto" : "smooth" }); canvas.focus({ preventScroll: true }); open("example.mp4"); };
 $("roll").onclick = () => { turned = (turned + 1) % 4; up = level(track, turned); sway = null; home(track); jump(); };
-$("again").onclick = () => buttons("start");
+$("again").onclick = garden;
 $("save").onclick = () => { const a = document.createElement("a"), url = URL.createObjectURL(ply(data)); a.href = url; a.download = "scan.ply"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 9999); };
 document.addEventListener("visibilitychange", () => { if (document.hidden && scan?.live && scan.phase !== "polishing") scan.stop(); });
 
-navigator.gpu?.requestAdapter().then(a => { if (!a) throw 0; $("gpu").textContent = "Your browser has it."; }).catch(() => $("gpu").textContent = "Your browser says it has none.");
-if (!navigator.gpu) $("gpu").textContent = "Your browser doesn't have it.";
-if (view) show("garden");
+if (touch) { $("film").className = "main"; $("pick").className = ""; $("start").prepend($("film")); }   // a phone films, a computer opens a file
+garden();

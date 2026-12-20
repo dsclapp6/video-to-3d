@@ -105,6 +105,14 @@ The Mac viewer now finds "up" the way the website does, using the same code: fro
 
 I planted 12 faults in copies of the code, one at a time, to see if the self-checks noticed. They missed 5. The worst one left the test photos' cameras in the training set, which could make every score look better than it is. I then compared the training folder behind every published score from the Mac program with its test photos, and none overlapped. The checks now catch all 12, and training stops if a test photo gets in.
 
+### The page was a long document
+
+The first website had the scene on top and then a filming guide, a table of scores and a list of limits. Almost none of that helped anyone try it. Now the scene fills the screen, and it arrives as loose gold dots that drift together into the garden. A new scan grows out of the same dots. The explanation became one handle to drag: a video frame comes apart into dots, and the dots settle into a 3D scene.
+
+For the handle to work, the scene has to line up exactly with the frame. So I scanned the example clip again and kept the frame together with the place its camera stood. The rest moved to a short About page.
+
+Testing the new page turned up two faults. The message for browsers without 3D graphics was wiped a moment after it appeared, and an arrow key moved the handle by a hundredth, which you could hardly see.
+
 ## What surprised me
 
 - More photos along the same path do not buy views from above. Photos from another height do. With 219 photos of the truck, taken from head height, the view from 50 degrees higher still falls apart.
