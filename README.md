@@ -4,7 +4,7 @@ Turn a video into a 3D scene you can fly through.
 
 [![Flying around a garden table, seen from places no photo was taken](demo/demo.webp)](demo/demo.mp4)
 
-No camera took this shot. The scene was built from 185 ordinary photos of a garden table, and every frame here is drawn from a viewpoint in between or beyond them.
+No camera took this shot. The scene was built from 185 ordinary photos of a garden table, and every frame here is drawn from a viewpoint in between them.
 
 The photos are from a **public dataset**, Mip-NeRF 360. The whole path from handheld video to scene was tested on one other public clip. **It has not been tried on a phone video yet.** The biggest limit: the scene holds up near where the camera went and falls apart far from it.
 
@@ -34,7 +34,7 @@ The first run installs what it needs into the project folder. When the scene is 
 | `./splat --view my_room` | Open a finished scene again |
 | `./splat my_room.mov --iters 15000` | Train longer than the default 7,000 steps |
 | `./splat my_room.mov --frames 300 --size 1600` | Keep more frames, at a higher resolution |
-| `.venv/bin/python get_demo.py && ./splat data/garden` | Build the garden scene above (195 MB download) |
+| `.venv/bin/python get_demo.py && ./splat data/garden` | Build the garden scene (195 MB download). The clip above used larger photos and 20,000 steps |
 | `.venv/bin/python check.py` | Run the fast self-checks |
 
 In the viewer, press **Play tour**, or drag to look and use W A S D to move. A slider jumps to any frame, and a checkbox lays the real picture over the scene.

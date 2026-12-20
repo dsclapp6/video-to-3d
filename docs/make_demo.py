@@ -1,11 +1,13 @@
-"""Rebuild demo/ from the garden photos: .venv/bin/python get_demo.py && .venv/bin/python docs/make_demo.py
+"""Rebuild demo/ from the garden photos. Needs one extra package, to write a small video file.
+
+    .venv/bin/python -m pip install av==19.1.0
+    .venv/bin/python get_demo.py && .venv/bin/python docs/make_demo.py
 
 Trains on every photo and flies once around the table, at viewpoints nobody photographed from.
 """
 import sys
 from pathlib import Path
 
-import cv2
 import numpy as np
 import pycolmap
 from PIL import Image
@@ -48,6 +50,24 @@ def orbit(poses, frames):
     return out
 
 
+def write(frames, demo):
+    import av  # only needed here, so docs/figures.py runs without it
+
+    h, w = frames[0].shape[:2]
+    with av.open(str(demo / "demo.mp4"), "w", options={"movflags": "faststart"}) as out:
+        video = out.add_stream("h264", rate=FPS, options={"crf": "27", "preset": "slow"})
+        video.width, video.height, video.pix_fmt = w, h, "yuv420p"
+        for f in frames:
+            out.mux(video.encode(av.VideoFrame.from_ndarray(f, format="rgb24")))
+        out.mux(video.encode())
+    Image.fromarray(frames[0]).save(demo / "still.jpg", quality=92)
+    # the loop plays the same lap faster
+    small = [Image.fromarray(f).resize((720, 720 * h // w), Image.LANCZOS) for f in frames[:: len(frames) // (LOOP * 15)]]
+    small[0].save(demo / "demo.webp", save_all=True, append_images=small[1:], duration=1000 // 15, loop=0, quality=60, method=6)
+    for f in sorted(demo.iterdir()):
+        print(f.name, f"{f.stat().st_size / 1e6:.1f} MB")
+
+
 if __name__ == "__main__":
     scene, demo = HERE / "scenes/garden_demo", HERE / "demo"
     demo.mkdir(exist_ok=True)
@@ -63,14 +83,4 @@ if __name__ == "__main__":
         f = (render(trainer, p, cameras) * 255).round().astype(np.uint8)
         h, w = f.shape[0] // 2 * 2, f.shape[1] // 2 * 2  # H.264 needs even sides
         frames.append(f[:h, :w].copy())
-    video = cv2.VideoWriter(str(demo / "demo.mp4"), cv2.VideoWriter_fourcc(*"avc1"), FPS, (w, h))
-    for f in frames:
-        video.write(cv2.cvtColor(f, cv2.COLOR_RGB2BGR))
-    video.release()
-    Image.fromarray(frames[0]).save(demo / "still.jpg", quality=92)
-    # the loop plays the same lap faster
-    small = [Image.fromarray(f).resize((720, 720 * h // w), Image.LANCZOS)
-             for f in frames[:: len(frames) // (LOOP * 15)]]
-    small[0].save(demo / "demo.webp", save_all=True, append_images=small[1:], duration=1000 // 15, loop=0, quality=60, method=6)
-    for f in sorted(demo.iterdir()):
-        print(f.name, f"{f.stat().st_size / 1e6:.1f} MB")
+    write(frames, demo)
