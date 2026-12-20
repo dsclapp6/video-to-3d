@@ -177,8 +177,8 @@ let last = performance.now(), slow = 0;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setAnimationLoop(now => {
   const dt = Math.min(now - last, 100) / 1000;
-  slow = now - last > 30 ? slow + 1 : Math.max(slow - 1, 0);
-  if (slow > 60 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); slow = 0; }   // struggling: draw fewer pixels
+  slow = now - last > 30 ? slow + dt : Math.max(slow - dt, 0);
+  if (slow > 1.5 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); slow = 0; }   // struggling: draw fewer pixels
   last = now;
   const step = dt * extent * (held.has("ShiftLeft") || held.has("ShiftRight") ? 1.5 : .5);
   const axis = (plus, minus) => held.has(plus) - held.has(minus);
