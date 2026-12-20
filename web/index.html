@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Video to 3D: film a place, then walk around in it</title>
+<meta name="description" content="Film an object or a corner of a room with your phone and watch it become a 3D scene you can walk around. It all runs in your browser, and your video never leaves your device.">
+<meta name="theme-color" content="#0e1117">
+<link rel="canonical" href="https://splat.darioushclapp.com/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="atkinson.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <section id="stage" data-mode="scene" aria-label="3D scene">
+    <canvas id="view" tabindex="0" role="application" aria-label="3D scene. Drag to turn it, pinch or scroll to move closer, arrow keys to turn, W A S D to move."></canvas>
+    <img id="poster" src="garden.webp" alt="A round wooden table in a garden, with a plant in a pot on it" width="1200" height="829">
+
+    <div id="top">
+      <h1>Video to 3D</h1>
+      <p id="lead">Film something, and walk around it in 3D.</p>
+    </div>
+
+    <div id="camera" hidden>
+      <video id="video" playsinline muted></video>
+      <canvas id="dots" aria-hidden="true"></canvas>
+    </div>
+
+    <div id="bottom">
+      <div id="message" role="status" aria-live="polite"><strong id="title"></strong> <span id="detail"></span></div>
+      <progress id="progress" max="1" hidden></progress>
+      <div id="during" hidden>
+        <button id="stop" class="main">Stop filming</button>
+        <button id="cancel">Cancel</button>
+      </div>
+      <div id="after" hidden>
+        <button id="save">Download</button>
+        <button id="roll">Turn upright</button>
+        <button id="again">New scan</button>
+      </div>
+      <div id="start">
+        <button id="film" class="main">Scan with my camera</button>
+        <label class="button">Use a video<input id="file" type="file" accept="video/*"></label>
+        <button id="example">Example scan</button>
+        <button id="garden" aria-pressed="true">Garden</button>
+      </div>
+      <p id="credit"></p>
+    </div>
+  </section>
+
+  <div id="page">
+    <p id="private"><strong>Your video never leaves your device.</strong> Nothing is uploaded, and this site has no server to upload it to, no cookies and no tracking.</p>
+
+    <section>
+      <h2>How to film a good scan</h2>
+      <ol>
+        <li><strong>Walk, don't just turn.</strong> Depth comes from seeing things from different places. Step sideways around your subject.</li>
+        <li><strong>Go slowly,</strong> with the subject in the picture the whole time. 15 to 40 seconds is plenty.</li>
+        <li><strong>Pick something with detail,</strong> in good light. Plants, shelves and desks work. Blank walls, mirrors, glass and moving people don't.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>How it works</h2>
+      <p>First it finds the camera. It follows a few hundred small details from frame to frame and works out the one path that explains how they all moved. Phones also read each picture row by row, which bends it when you move, so that gets straightened out.</p>
+      <p>Then it builds the scene out of <dfn>splats</dfn>: soft, see-through dots, each with its own place, size, shape and color. It draws the scene as the camera saw it, compares that with the real frame, and nudges every dot that was wrong. Your graphics chip repeats that thousands of times while you watch.</p>
+      <p>The tracker, the trainer and the 3D view were all written for this project, without 3D or AI libraries.</p>
+    </section>
+
+    <section>
+      <h2>How good is it?</h2>
+      <div id="measured">
+        <p>One photo in eight was kept out of training, though it did help find the camera. The finished scene was then drawn from that photo's position and compared with the real picture. The score is in decibels (PSNR): below 20 looks wrong, 25 to 30 looks good. The plant was scored on the original clip. The copy on this page has a wall screen painted over.</p>
+        <table>
+          <thead><tr><th scope="col">Phone clip, scanned in the browser</th><th scope="col">Score</th><th scope="col">Camera lost</th></tr></thead>
+          <tbody>
+            <tr><td>Potted plant, Pixel 5</td><td>24.3&nbsp;dB</td><td>never</td></tr>
+            <tr><td>Flower pots, iPhone 15 Pro</td><td>25.5&nbsp;dB</td><td>never</td></tr>
+            <tr><td>Bicycle, Galaxy S20 FE</td><td>25.4&nbsp;dB</td><td>never</td></tr>
+            <tr><td>Coffee table, Galaxy S20 FE, fast and shaky</td><td>23.6&nbsp;dB</td><td>1% of the video</td></tr>
+          </tbody>
+        </table>
+        <p>From opening the video to a finished scene took 51 to 67 seconds on a Mac with an M4 Pro chip that was busy with other work. The lighter settings that phones get took 35 to 46 seconds on the same Mac. It has not run on a real phone yet.</p>
+        <p>Results change a little from run to run. The shaky clip changes a lot: in earlier tests the camera was lost for about a third of it.</p>
+        <p>The garden was trained ahead of time with the same code and scores 27.7 dB (26.2 dB in the smaller version phones get). The full Mac program reaches 29.3 dB on the same 24 unseen photos.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>What it can't do</h2>
+      <ul>
+        <li>It only knows what the camera saw. Look behind things and you'll find holes or smears.</li>
+        <li>Shine and reflections look painted on, because each dot has one color from every side.</li>
+        <li>It has no real-world scale, so you can't measure a room with it.</li>
+        <li>It reads at most 60 seconds of a video, and shrinks every frame to 640 pixels wide.</li>
+        <li>Training needs WebGPU. Without it you still get the camera path, a 3D map and a rough sketch of the surfaces. <span id="gpu"></span></li>
+      </ul>
+    </section>
+
+    <footer>
+      <p>The <a href="https://github.com/dsclapp6/video-to-3d">full program on GitHub</a> runs on a Mac, takes minutes instead of seconds, and gives sharper scenes. Made by <a href="https://darioushclapp.com">Darioush Clapp</a>. <a href="licenses.txt">Credits and licenses</a>.</p>
+    </footer>
+  </div>
+</main>
+<noscript>This page needs JavaScript: the 3D scene is drawn by your browser.</noscript>
+</body>
+</html>

@@ -1,0 +1,42 @@
+// Fast checks of the website's camera math against made-up scenes with known answers: node check-web.mjs
+import assert from "node:assert/strict";
+import { bundle, findPose, identity, nudge, project } from "./web/geometry.js";
+import { pyramid, slide } from "./web/tracker.js";
+
+let s = 1;
+const random = () => (s = (s * 16807) % 2147483647) / 2147483647 - .5;
+
+// 12 cameras looking at 300 points through a known lens; positions start off wrong and must come back
+const lens = { f: 500, k: -.05, cx: 320, cy: 240 }, seen = [];
+const points = Array.from({ length: 300 }, () => Float64Array.of(random() * 4, random() * 3, 3 + random() * 2));
+const cams = Array.from({ length: 12 }, (_, c) => ({ T: nudge(identity(), [random() * .2, random() * .2, random() * .1, (c - 6) * .12, random() * .5, random() * .5]), fixed: !c }));
+cams.forEach((cam, c) => points.forEach((X, n) => {
+  const p = project(cam.T, X, lens);
+  if (p && p[0] > 0 && p[0] < 640 && p[1] > 0 && p[1] < 480) seen.push(c, n, p[0] + random() * .5, p[1] + random() * .5);
+}));
+const guess = { f: 430, k: 0, cx: 320, cy: 240 };
+const off = cams.map((c, i) => ({ T: i ? nudge(c.T, Array.from({ length: 6 }, () => random() * .06)) : c.T, fixed: !i }));
+const error = bundle(off, points.map(X => X.map(v => v + random() * .3)), new Float64Array(seen), guess, { rounds: 30, freeLens: true });
+assert(error < .5 && Math.abs(guess.f - 500) < 5, `error ${error}, focal length ${guess.f}`);
+
+// one camera, with a quarter of the matches wrong
+const pairs = points.map(X => ({ X, q: project(cams[7].T, X, lens) })).filter(p => p.q)
+  .map(({ X, q }, i) => ({ X, x: q[0] + (i % 4 ? 0 : 80 * random()), y: q[1], row: q[1] / 480 - .5 }));
+const found = findPose(nudge(cams[7].T, [.1, -.1, .05, .2, .1, .1]), pairs, lens);
+assert(found.T.every((v, i) => Math.abs(v - cams[7].T[i]) < .01));
+
+// a picture moved by 40 and -25 pixels and turned by 0.08 radians
+const w = 640, h = 480, blobs = Array.from({ length: 150 }, () => [random() * 900 + 320, random() * 700 + 240, 15 + 30 * (random() + .5), 200 * random()]);
+const draw = (dx, dy, turn) => {
+  const out = new Uint8Array(w * h * 4), c = Math.cos(turn), q = Math.sin(turn);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+    const X = x - 320 - dx, Y = y - 240 - dy, u = c * X + q * Y + 320, v = c * Y - q * X + 240;
+    let light = 128;
+    for (const [bx, by, size, b] of blobs) light += b * Math.exp(-((u - bx) ** 2 + (v - by) ** 2) / (2 * size * size));
+    out[i] = out[i + 1] = out[i + 2] = Math.max(0, Math.min(255, light));
+  }
+  return pyramid(out, w, h);
+};
+const [dx, dy, turn] = slide(draw(0, 0, 0), draw(40, -25, .08));
+assert(Math.abs(dx - 40) < 2 && Math.abs(dy + 25) < 2 && Math.abs(turn - .08) < .01, `moved ${dx} ${dy}, turned ${turn}`);
+console.log("all checks passed");

@@ -6,7 +6,7 @@ Turn a video into a 3D scene you can fly through.
 
 No camera took this shot. The scene was built from 185 ordinary photos of a garden table, and every frame here is drawn from a viewpoint in between them.
 
-The photos are from a **public dataset**, Mip-NeRF 360. The whole path from handheld video to scene was tested on one other public clip. **It has not been tried on a phone video yet.** The biggest limit: the scene holds up near where the camera went and falls apart far from it.
+The photos are from a **public dataset**, Mip-NeRF 360. The browser version was tested on four phone clips. **The Mac program has not been tried on a phone video yet.** The biggest limit: the scene holds up near where the camera went and falls apart far from it.
 
 ## How it works
 
@@ -49,6 +49,18 @@ In the viewer, press **Play tour**, or drag to look and use W A S D to move. A s
 
 If part of a video can't be lined up, the program names the seconds to film again.
 
+## In the browser
+
+The [website](web/) does a lighter version of this with nothing to install. You film with your camera or pick a video, and the scene grows while you watch. The video stays on your device.
+
+The browser version is separate code, all written for this project: the camera tracker, the trainer (on WebGPU, which lets a web page use the graphics chip) and the 3D view. It differs from the Mac program in three ways:
+
+- It works at 640 pixels wide, with about 56,000 to 140,000 splats and one color per splat from every side. The Mac program keeps more detail and lets shine change as you move.
+- It finishes about a minute after you pick a video, and it is less sharp. On the garden it scores 27.7 dB where the Mac program scores 29.3.
+- It follows the camera forward in time. If it loses track in a fast, shaky video, that part is left out.
+
+Without WebGPU you still get the camera path and a rough sketch. To run it yourself, use `python3 -m http.server -d web` and open `localhost:8000`.
+
 ## Accuracy and limits
 
 | Test | Truth | Result |
@@ -56,9 +68,12 @@ If part of a video can't be lined up, the program names the seconds to film agai
 | Handheld desk video, 87 s, 640x480 | 25 frames it never saw | 26.4 dB PSNR, 0.915 SSIM |
 | Same video: path of the camera | Motion capture, 22 m walk | 7.6 cm typical error, 17 cm worst |
 | Garden, 161 photos | 24 photos it never saw | 29.3 dB PSNR, 0.894 SSIM |
-| Phone video | | Not tested |
+| Mac program on a phone video | | Not tested |
+| Browser, three steady phone clips | Frames kept out of training | 24.3 to 25.5 dB PSNR |
+| Browser, one fast, shaky phone clip | Frames kept out of training | 23.6 dB PSNR |
+| Browser: path of the camera in the desk video | The Mac program's path | Typically 2% of the path's width and 4 degrees off |
 
-PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 25 to 30 looks good. SSIM measures whether edges and texture match, and 1 is identical. The camera-path error is after matching scale, position and start time, which video alone can't give.
+PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 25 to 30 looks good. In every test, the held-out frames still helped find the camera. SSIM measures whether edges and texture match, and 1 is identical. The camera-path error is after matching scale, position and start time, which video alone can't give.
 
 - **Anything that moves** while you film turns into smears.
 - **Shiny, see-through or blank surfaces** confuse step 2.
@@ -75,6 +90,6 @@ With 219 photos of a truck, the view from above still fell to pieces. The [build
 
 **Built on:** two libraries do the hardest steps. [COLMAP](https://colmap.github.io), through `pycolmap` (BSD), finds the camera. [msplat](https://github.com/rayanht/msplat) (Apache 2.0) trains the splats on the Mac's graphics chip. [Spark](https://sparkjs.dev) and [three.js](https://threejs.org) (both MIT, included in `viewer/vendor/`) draw the scene in the browser. The method is from [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) (Kerbl et al., 2023).
 
-**Pictures:** the garden is from [Mip-NeRF 360](https://jonbarron.info/mipnerf360/) (Barron et al., 2022), released under [CC BY 4.0](https://smerf-3d.github.io/#data); the renders here are made from it. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0).
+**Pictures:** the garden is from [Mip-NeRF 360](https://jonbarron.info/mipnerf360/) (Barron et al., 2022), released under [CC BY 4.0](https://smerf-3d.github.io/#data); the renders here are made from it. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The phone clips are from the [Spectacular AI smartphone dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The example clip in `web/` was made smaller, its sound was removed, and a screen on the wall was painted over. The clip and the scene made from it stay under that license.
 
 The code is under the [MIT License](LICENSE).

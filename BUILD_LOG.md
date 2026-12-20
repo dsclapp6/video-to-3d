@@ -12,7 +12,7 @@ Two things have to be solved, in order. First, where was the camera for each pic
 
 Most splatting software expects an NVIDIA graphics card. This Mac has none. Two packages do the hard parts and install without compiling anything: COLMAP, which finds the camera, and msplat, which trains the blobs on Apple graphics chips. The viewer draws with a library called Spark. What is built here is everything around them: choosing frames, the checks and messages, keeping the test photos separate, scoring, the experiment, and the viewer's controls.
 
-The plan is to write my own trainer next and race it against msplat on the same photos. It only takes over if it is at least as good.
+The website is different. Neither package runs in a browser, so the browser version has its own camera tracker, trainer and 3D view, written from scratch. The Mac program keeps the two packages, because they give sharper scenes.
 
 ## How it works, in everyday terms
 
@@ -56,6 +56,38 @@ After testing a truck and a playroom, I had written that about 50 photos were ne
 
 With 3 to 12 photos of the truck and playroom, the score peaked early and then fell. The blobs were memorizing the few photos they had, at the expense of everywhere else. Stopping early would gain about 1 decibel, which isn't enough to rescue them.
 
+## Making it work in a browser
+
+The website had to do in seconds, while you film, what the Mac program does in minutes afterwards. These are the things that went wrong on the way.
+
+### The camera path curled up and died
+
+The first tracker followed small details well, then lost the camera for good. Each small error made the map a little worse, and the worse map made the next error bigger. Its guess about the lens ran away too. Details that disagree with the rest are now dropped or measured again, and the lens is held close to that of a typical phone.
+
+### Phones bend their pictures
+
+The errors that were left had a pattern: they depended on the row of the picture. A phone reads its picture one row at a time, so if it moves during that time, the top and bottom are seen from different places. The tracker now works out that motion for every frame and straightens the picture. On shaky frames the typical error fell from 2.50 to 0.86 pixels.
+
+### It worked on files and failed on a live camera
+
+With a saved video, every frame waits its turn. A live camera doesn't wait, so a slow device misses frames, and the picture jumps further between the ones it gets. On one test clip the tracker then never got started at all. I first blamed the bent pictures and added a correction, but it barely changed the error. The real causes were simpler. The search started from where each detail used to be, and the allowed error didn't grow with the size of the picture. Now the jump of the whole picture is measured first. I took the needless correction out again. All four test clips now start, even with two out of three frames missing.
+
+### Every frame was the first frame
+
+One test run failed on a clip that had just worked. The test server couldn't jump to the middle of a file, so the browser handed over the first frame 289 times without complaining. The site now loads the whole clip before reading it, and stops with a message if a video can't be read frame by frame.
+
+### Which way is up
+
+Turning a finished scene made it lean like a ship. I had taken "up" from the top of each picture, but people tilt the phone down at what they film. The left and right sides of a phone stay level much better. In a test with a camera tilted 34 degrees down, the error went from 23.5 degrees to 0.9.
+
+### A password in the background
+
+The example clip had a screen on the wall that scrolled past a Wi-Fi name and password. The clip is public, but that is no reason to spread it. Covering it frame by frame would have been slow, so I used the tracker: it knows where the camera was, so the screen only had to be placed in 3D once. Then it could be painted over in every frame, and it is a blank screen in the 3D scene too. The plant scored 3 dB higher afterwards, only because a blank screen is easier to copy, so the score I give is from the original clip.
+
+### The results are not the same every time
+
+On the shaky clip, some runs lost the camera for a third of the video and another lost it for 1%. Even on a steady clip the angle error was 1.6 degrees in one run and 3.3 in the next. I had first written down the good number. The README gives the larger one.
+
 ## What surprised me
 
 - More photos along the same path do not buy views from above. Photos from another height do. With 219 photos of the truck, taken from head height, the view from 50 degrees higher still falls apart.
@@ -63,7 +95,6 @@ With 3 to 12 photos of the truck and playroom, the score peaked early and then f
 
 ## What's next
 
-- Write my own trainer, and measure it against msplat on the same scenes.
-- Try it on real phone video, which is larger and often filmed upright.
+- Try the website on real phones. So far it has run at phone size on a Mac, not on a phone.
 - Film the same thing with several cameras at once, so that moving people can be captured too.
 - Repeat the test with a method designed for very few photos. This one is the standard recipe.
