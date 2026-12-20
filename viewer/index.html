@@ -20,6 +20,7 @@
 <img id="photo" alt="" hidden>
 <div id="panel">
   <button id="tour">Play tour</button>
+  <button id="roll">Turn upright</button>
   <label>Model <select id="model"></select></label>
   <label><span id="camname"></span><input id="cam" type="range" min="0" value="0"></label>
   <label><input id="real" type="checkbox"> Show the real photo here</label>
@@ -32,6 +33,7 @@
 <script type="module">
 import * as THREE from "three";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+import { level } from "../web/geometry.js";
 
 const $ = id => document.getElementById(id);
 const fail = e => { $("status").hidden = false; $("status").textContent = `Could not load the scene: ${e.message ?? e}`; };
@@ -51,9 +53,13 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(info.fov, 1, 0.001, 10000);
 scene.add(new SparkRenderer({ renderer }));
 
-// SfM has no idea which way is up, so turn the world until the average photo is upright.
+// SfM has no idea which way is up, so work it out from how the camera was held. A clip filmed with the phone turned
+// also needs quarter turns, which nothing in the file reveals: a button does those, and the choice is remembered.
+const turned = +localStorage.getItem(base) || 0;
+$("roll").onclick = () => { localStorage.setItem(base, (turned + 1) % 4); location.reload(); };
+const up = level(info.cameras.map(({ pose }) => [0, 1, 2].flatMap(c => pose.slice(0, 3).map(row => c ? -row[c] : row[c]))), turned);
 const world = new THREE.Group();
-world.quaternion.setFromUnitVectors(new THREE.Vector3(...info.up).normalize(), new THREE.Vector3(0, 1, 0));
+world.quaternion.setFromUnitVectors(new THREE.Vector3(...up), new THREE.Vector3(0, 1, 0));
 scene.add(world);
 world.updateMatrixWorld();
 
@@ -93,11 +99,13 @@ function label() {
 // The camera eases toward `goal`, which is what every control moves.
 const goal = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
 let tour = null;
+const ahead = q => new THREE.Vector3(0, 0, -1).applyQuaternion(q);   // viewing direction, ignoring roll
 function goTo(i, jump) {
   stopTour();
   $("cam").value = i;
   goal.pos.copy(cams[i].pos);
-  goal.quat.copy(cams[i].quat);
+  if ($("real").checked) goal.quat.copy(cams[i].quat);   // the photo only lines up at the angle it was taken
+  else goal.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), ahead(cams[i].quat), new THREE.Vector3(0, 1, 0)));
   if (jump) { camera.position.copy(goal.pos); camera.quaternion.copy(goal.quat); }
   $("photo").src = `${base}/dense/images/${cams[i].name}`;
   label();
@@ -150,7 +158,7 @@ info.splats.forEach((s, i) => $("model").add(new Option(s.label, i)));
 $("cam").max = cams.length - 1;
 $("model").onchange = e => loadModel(+e.target.value).catch(fail);
 $("cam").oninput = e => goTo(+e.target.value);
-$("real").onchange = e => { if (e.target.checked) goTo(+$("cam").value); };
+$("real").onchange = () => goTo(+$("cam").value);
 $("tour").onclick = () => tour === null ? startTour() : stopTour();
 $("dots").onchange = e => dots.visible = e.target.checked;
 
@@ -178,7 +186,6 @@ resize();
 goTo(0, true);
 loadModel(0).catch(fail);
 
-const ahead = q => new THREE.Vector3(0, 0, -1).applyQuaternion(q);   // viewing direction, ignoring roll
 let last = performance.now(), slow = 0;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setAnimationLoop(now => {

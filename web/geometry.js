@@ -26,6 +26,9 @@ export function invert(T) {
   return out;
 }
 
+export const add = (a, b, s = 1) => a.map((v, i) => v + b[i] * s), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+
 // where the camera stood
 export const center = T => [0, 1, 2].map(c => -(T[c] * T[9] + T[3 + c] * T[10] + T[6 + c] * T[11]));
 
@@ -277,4 +280,14 @@ export function bundle(cams, points, seen, lens, { rounds = 10, freeLens = false
   cams.forEach((c, i) => c.T = T[i]);
   for (let q = 0; q < np; q++) points[q] = X[q];
   return Math.sqrt(now / m);
+}
+
+// Which way is up? A phone may tilt up or down, but it is mostly held level, so "up" is square to the left-right axis of
+// every photo. The photos' own upward axes only settle what that leaves open. `turned`: quarter turns for sideways clips.
+export function level(poses, turned = 0) {
+  const pick = (P, k) => [[-P[3], -P[4], -P[5]], [-P[0], -P[1], -P[2]], [P[3], P[4], P[5]], [P[0], P[1], P[2]]][k % 4], n = poses.length;
+  const tops = poses.map(P => pick(P, turned)), sides = poses.map(P => pick(P, turned + 1)), mean = unit(tops.reduce((s, v) => add(s, v), [0, 0, 0]));
+  let u = mean;
+  for (let i = 0; i < 300; i++) u = unit(add(sides.reduce((s, v) => add(s, v, -dot(v, u) / n), u), add(mean, u, -1), .02));
+  return u;
 }

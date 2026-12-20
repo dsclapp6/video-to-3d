@@ -1,6 +1,6 @@
-// Fast checks of the website's camera math against made-up scenes with known answers: node check-web.mjs
+// Fast checks of the camera math in the website and the viewer against made-up scenes with known answers: node check-web.mjs
 import assert from "node:assert/strict";
-import { bundle, findPose, identity, nudge, project } from "./web/geometry.js";
+import { bundle, findPose, identity, level, nudge, project } from "./web/geometry.js";
 import { pyramid, slide } from "./web/tracker.js";
 
 let s = 1;
@@ -39,4 +39,15 @@ const draw = (dx, dy, turn) => {
 };
 const [dx, dy, turn] = slide(draw(0, 0, 0), draw(40, -25, .08));
 assert(Math.abs(dx - 40) < 2 && Math.abs(dy + 25) < 2 && Math.abs(turn - .08) < .01, `moved ${dx} ${dy}, turned ${turn}`);
+
+// "up" for cameras that circle a thing and look 34 degrees down at it, held upright and then turned a quarter
+const held = turned => Array.from({ length: 9 }, (_, i) => {
+  const a = i * .25, c = Math.cos(a), q = Math.sin(a), C = Math.cos(.6), S = Math.sin(.6);
+  const right = [c, 0, -q], down = [-S * q, C, -S * c], ahead = [C * q, S, C * c];   // the world's y axis points down
+  return [...(turned ? down.map(v => -v) : right), ...(turned ? right : down), ...ahead, 0, 0, 0];
+});
+for (const [turned, quarters] of [[0, 0], [1, 3]]) {
+  const error = Math.acos(-level(held(turned), quarters)[1]) * 180 / Math.PI;
+  assert(error < 3, `"up" is off by ${error.toFixed(1)} degrees`);
+}
 console.log("all checks passed");

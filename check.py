@@ -98,11 +98,10 @@ with tempfile.TemporaryDirectory() as d:
     used = pycolmap.Reconstruction(d / "train/sparse/0")
     assert {used.images[i].name for i in used.reg_image_ids()} == set(tr)
     assert {p.name for p in (d / "train/images").iterdir()} == set(tr)
-    # the viewer is told which way is up: these cameras are level and only turn around
-    level = {f"{deg}": facing(deg) for deg in (0, 40, 90)}
-    write_scene(d, level, ["0"], [])
+    # the viewer is told which photos were never trained on
+    write_scene(d, {f"{deg}": facing(deg) for deg in (0, 40, 90)}, ["0"], [])
     told = json.loads((d / "scene.json").read_text())
-    assert np.allclose(told["up"], [0, 1, 0]) and [c["held_out"] for c in told["cameras"]] == [False, True, True]
+    assert [c["held_out"] for c in told["cameras"]] == [False, True, True]
 
 # msplat trains in its own units: training cameras centered on zero, the farthest at 1 along an axis
 class Recorder:

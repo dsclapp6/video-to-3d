@@ -79,7 +79,7 @@ PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 
 
 - **Anything that moves** while you film turns into smears.
 - **Shiny, see-through or blank surfaces** confuse step 2.
-- **A scene can open on its side in the Mac viewer.** It takes "up" from the top of each picture. One phone clip was filmed with the phone turned and its file didn't say so, so that scene lies on its side.
+- **A video filmed with the phone turned can open on its side.** Two of the four phone clips did in the Mac viewer. Press **Turn upright** until it stands; the viewer remembers.
 - **There is no real size.** Video can't tell a room from a doll's house.
 - **It needs many viewpoints.** I tested three scenes with 3 to 50 photos each. With 3 or 6 photos they came apart. It took 24 to 50, all the way around, to look believable. [The full test](docs/how-many-cameras.md) has the pictures.
 

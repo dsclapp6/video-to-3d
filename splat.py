@@ -218,10 +218,8 @@ def ssim(a, b):
 # ---------- 4. viewer ----------
 def write_scene(scene, poses, train_names, splats):
     """scene.json is what viewer/index.html loads. `splats` is [(label, file, [training photo names])]."""
-    up = np.mean([p[:3, 1] for p in poses.values()], 0)
     rec_cam = next(iter(pycolmap.Reconstruction(scene / "dense/sparse").cameras.values()))
     json.dump({
-        "up": up.tolist(),
         "fov": float(np.degrees(2 * np.arctan(rec_cam.height / 2 / rec_cam.focal_length_y))),
         "cameras": [{"name": n, "pose": p.tolist(), "held_out": n not in train_names} for n, p in poses.items()],
         "splats": [{"label": l, "file": f, "trained_on": sorted(t)} for l, f, t in splats],
