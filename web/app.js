@@ -27,7 +27,7 @@ function aim(eye, target) {   // set the goal from a place to stand and a place 
   yaw += Math.round((now.yaw - yaw) / (2 * Math.PI)) * 2 * Math.PI;   // the short way round
   goal = { target, dist, yaw, pitch: Math.asin(Math.max(-1, Math.min(1, dot(o, up)))) };
 }
-const jump = () => { now = structuredClone(goal); };
+const jump = () => { now = structuredClone(goal); if (view) view.dirty = true; };   // nothing is left to ease, so ask for a redraw
 const hands = () => { sway = following = null; };   // the visitor has taken over
 function turn(dx, dy) { hands(); goal.yaw += dx * .006; goal.pitch = Math.max(-1.5, Math.min(1.5, goal.pitch + dy * .006)); }
 function slide(x, y, z) { hands(); const a = axes(goal), s = goal.dist; goal.target = add(add(add(goal.target, a[0], x * s), a[1], y * s), a[2], z * s); }
