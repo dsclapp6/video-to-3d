@@ -1,12 +1,14 @@
 """Fast checks, no downloads or GPU: .venv/bin/python check.py"""
-import tempfile
+import json, tempfile
 from pathlib import Path
 
 import cv2
 import numpy as np
+import pycolmap
 
 from sparse import angle_to_nearest, spread
-from splat import extract_frames, missing, pick_sharpest, psnr, sharpness, split, ssim
+from splat import extract_frames, missing, pick_sharpest, poses_of, psnr, render, sharpness, split, ssim, write_scene, \
+    write_training_set
 
 rng = np.random.default_rng(0)
 img = cv2.GaussianBlur(rng.random((240, 320, 3)).astype(np.float32), (0, 0), 2)
@@ -53,6 +55,17 @@ assert abs(psnr(np.zeros((32, 32, 3)), np.full((32, 32, 3), 0.1)) - 20) < 1e-9
 a, b = np.full((32, 32, 3), 0.2), np.full((32, 32, 3), 0.6)   # flat images: only the brightness term is left
 assert abs(ssim(a, b) - (2 * 0.2 * 0.6 + 1e-4) / (0.2**2 + 0.6**2 + 1e-4)) < 1e-9
 assert ssim(img, cv2.GaussianBlur(img, (0, 0), 3)) < 0.9
+# the same formula worked out the slow way, one 11x11 window at a time
+bell = np.exp(-np.arange(-5, 6) ** 2 / (2 * 1.5**2))
+window = np.outer(bell, bell) / bell.sum() ** 2
+def mean(x):
+    return (np.lib.stride_tricks.sliding_window_view(np.pad(x, 5, mode="reflect"), (11, 11)) * window).sum((2, 3))
+a = np.float64(img[:40, :40, 0])
+b = np.clip(a + rng.normal(0, 0.1, a.shape), 0, 1)
+ma, mb = mean(a), mean(b)
+slow = (2 * ma * mb + 1e-4) * (2 * (mean(a * b) - ma * mb) + 9e-4) / \
+    ((ma**2 + mb**2 + 1e-4) * (mean(a * a) - ma**2 + mean(b * b) - mb**2 + 9e-4))
+assert abs(ssim(a, b) - slow.mean()) < 1e-9
 
 # angle between viewing directions
 def facing(deg):
@@ -60,4 +73,48 @@ def facing(deg):
     p[:3, :3] = [[c, 0, s], [0, 1, 0], [-s, 0, c]]
     return p
 assert abs(angle_to_nearest(facing(30), [facing(0), facing(50)]) - 20) < 1e-6
+
+# a made-up scene where every camera and point is known
+options = pycolmap.SyntheticDatasetOptions()
+options.num_frames_per_rig = 10
+rec = pycolmap.synthesize_dataset(options)
+poses = poses_of(rec)
+for im in rec.images.values():   # each point must land where that photo saw it: x right, y up, looking along -z
+    seen = im.get_observation_points2D()
+    xyz = np.array([[*rec.points3D[p.point3D_id].xyz, 1] for p in seen]) @ np.linalg.inv(poses[im.name]).T
+    assert (xyz[:, 2] < 0).all()
+    assert np.allclose(im.camera.img_from_cam(xyz[:, :3] * [1, -1, -1]), [p.xy for p in seen], atol=1e-3)
+
+with tempfile.TemporaryDirectory() as d:
+    d = Path(d)
+    (d / "dense/images").mkdir(parents=True)
+    (d / "dense/sparse").mkdir()
+    rec.write(d / "dense/sparse")
+    for n in poses:
+        (d / "dense/images" / n).touch()
+    # no photo kept for scoring may reach the training folder, as a picture or as a camera position
+    tr, te = split(poses)
+    write_training_set(d / "dense", tr, d / "train")
+    used = pycolmap.Reconstruction(d / "train/sparse/0")
+    assert {used.images[i].name for i in used.reg_image_ids()} == set(tr)
+    assert {p.name for p in (d / "train/images").iterdir()} == set(tr)
+    # the viewer is told which way is up: these cameras are level and only turn around
+    level = {f"{deg}": facing(deg) for deg in (0, 40, 90)}
+    write_scene(d, level, ["0"], [])
+    told = json.loads((d / "scene.json").read_text())
+    assert np.allclose(told["up"], [0, 1, 0]) and [c["held_out"] for c in told["cameras"]] == [False, True, True]
+
+# msplat trains in its own units: training cameras centered on zero, the farthest at 1 along an axis
+class Recorder:
+    def render_from_pose(self, pose):
+        self.at = pose[:3, 3]
+        return pose
+recorder, tp, at = Recorder(), [poses[n] for n in tr], {}
+for n in poses:
+    render(recorder, poses[n], tp)
+    at[n] = recorder.at
+inside = np.array([at[n] for n in tr])
+assert np.allclose(inside.mean(0), 0, atol=1e-6) and abs(np.abs(inside).max() - 1) < 1e-6
+assert np.allclose((at[te[0]] - at[tr[0]]) * np.abs(np.array(tp)[:, :3, 3] - np.array(tp)[:, :3, 3].mean(0)).max(),
+                   poses[te[0]][:3, 3] - poses[tr[0]][:3, 3], atol=1e-5)
 print("all checks passed")

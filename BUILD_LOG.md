@@ -88,6 +88,10 @@ The example clip had a screen on the wall that scrolled past a Wi-Fi name and pa
 
 On the shaky clip, some runs lost the camera for a third of the video and another lost it for 1%. Even on a steady clip the angle error was 1.6 degrees in one run and 3.3 in the next. I had first written down the good number. The README gives the larger one.
 
+### The checks passed on broken code
+
+I planted 12 faults in copies of the code, one at a time, to see if the self-checks noticed. They missed 5. The worst one left the test photos' cameras in the training set, which could make every score look better than it is. I then compared the training folder behind every published score from the Mac program with its test photos, and none overlapped. The checks now catch all 12, and training stops if a test photo gets in.
+
 ## What surprised me
 
 - More photos along the same path do not buy views from above. Photos from another height do. With 219 photos of the truck, taken from head height, the view from 50 degrees higher still falls apart.

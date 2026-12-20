@@ -34,8 +34,14 @@ import * as THREE from "three";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 
 const $ = id => document.getElementById(id);
-const base = new URLSearchParams(location.search).get("scene");
 const fail = e => { $("status").hidden = false; $("status").textContent = `Could not load the scene: ${e.message ?? e}`; };
+const stop = text => { $("status").textContent = text; throw new Error(text); };
+
+const asked = new URLSearchParams(location.search).get("scene");
+if (!asked) stop("No scene chosen. Run ./splat my_room.mov to make one, or ./splat --view my_room to open a finished one.");
+const url = URL.canParse(asked, location.origin) ? new URL(asked, location.origin) : {};
+if (url.origin !== location.origin) stop("This viewer only opens scenes from this computer.");
+const base = url.origin + url.pathname;
 
 const info = await fetch(`${base}/scene.json`).then(r => r.ok ? r.json() : Promise.reject(new Error(`${base}/scene.json is missing`))).catch(e => { fail(e); throw e; });
 

@@ -145,6 +145,7 @@ def write_training_set(dense, names, out):
     for i in list(rec.reg_image_ids()):
         if rec.images[i].name not in names:
             rec.deregister_frame(rec.images[i].frame_id)
+    assert {rec.images[i].name for i in rec.reg_image_ids()} == set(names), "a photo kept for scoring is in the training set"
     for n in names:
         shutil.copy(dense / "images" / n, out / "images" / n)
     rec.write(out / "sparse/0")
@@ -299,6 +300,10 @@ def main():
         return serve(scene)
     if not a.input or not a.input.exists():
         ap.error("give a video file or a folder of photos that exists")
+
+    for flag, value, least in (("--frames", a.frames, 3), ("--size", a.size, 100), ("--iters", a.iters, 1)):
+        if value < least:
+            ap.error(f"{flag} must be at least {least}")
 
     name = a.name or a.input.resolve().stem
     if name != Path(name).name or name == "..":  # an old scene of this name gets cleared, so stay inside scenes/

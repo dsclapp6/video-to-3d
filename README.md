@@ -36,6 +36,7 @@ The first run installs what it needs into the project folder. When the scene is 
 | `./splat my_room.mov --frames 300 --size 1600` | Keep more frames, at a higher resolution |
 | `.venv/bin/python get_demo.py && ./splat data/garden` | Build the garden scene (195 MB download). The clip above used larger photos and 20,000 steps |
 | `.venv/bin/python check.py` | Run the fast self-checks |
+| `.venv/bin/python docs/desk_test.py` | Repeat the two desk-video results below (downloads 27 MB) |
 
 In the viewer, press **Play tour**, or drag to look and use W A S D to move. A slider jumps to any frame, and a checkbox lays the real picture over the scene.
 
