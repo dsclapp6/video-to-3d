@@ -1,0 +1,16 @@
+#!/bin/sh
+# Video in, 3D scene out: ./splat my_room.mov   (the first run installs what it needs into .venv)
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+if [ ! -f "$here/.venv/ready" ]; then
+  if [ "$(uname -sm)" != "Darwin arm64" ]; then
+    echo "This needs a Mac with Apple silicon (M1 or newer)." >&2; exit 1
+  fi
+  python=$(command -v python3.13 || command -v python3.12) || {
+    echo "This needs Python 3.12 or 3.13. Get it from https://www.python.org/downloads/ and run this again." >&2; exit 1; }
+  echo "First run: installing into $here/.venv"
+  "$python" -m venv "$here/.venv"
+  "$here/.venv/bin/pip" install -q --disable-pip-version-check -r "$here/requirements.txt"
+  touch "$here/.venv/ready"
+fi
+exec "$here/.venv/bin/python" "$here/splat.py" "$@"

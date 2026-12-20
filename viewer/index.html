@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splat viewer</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #000; font: 14px/1.45 system-ui, sans-serif; color: #eee; }
+  canvas { display: block; touch-action: none; }
+  #photo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  #panel { position: fixed; top: 12px; left: 12px; width: 270px; padding: 12px 14px; background: #161616e6; border-radius: 6px; }
+  #panel label { display: block; margin-bottom: 10px; }
+  #panel button { width: 100%; margin-bottom: 10px; padding: 7px; font: inherit; color: #111; background: #58a6ff; border: 0; border-radius: 4px; cursor: pointer; }
+  #panel :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  @media (max-width: 600px) { #panel { width: auto; right: 12px; } #off, #keys { display: none; } }
+  #panel select, #panel input[type=range] { width: 100%; margin: 4px 0 0; box-sizing: border-box; }
+  #panel p { margin: 0 0 10px; }
+  #keys { color: #b5b5b5; font-size: 13px; }
+  #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+</style>
+<img id="photo" alt="" hidden>
+<div id="panel">
+  <button id="tour">Play tour</button>
+  <label>Model <select id="model"></select></label>
+  <label><span id="camname"></span><input id="cam" type="range" min="0" value="0"></label>
+  <label><input id="real" type="checkbox"> Show the real photo here</label>
+  <label><input id="dots" type="checkbox"> Show camera positions</label>
+  <p id="off" aria-live="off"></p>
+  <div id="keys">Drag to look, scroll to go forward. W A S D to move, Q and E for down and up, Shift for faster. On a touch screen, pinch to move.</div>
+</div>
+<div id="status" role="status">Loading…</div>
+<script type="importmap">{"imports": {"three": "./vendor/three.module.js", "three/addons/postprocessing/Pass.js": "./vendor/Pass.js", "@sparkjsdev/spark": "./vendor/spark.module.min.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+
+const $ = id => document.getElementById(id);
+const base = new URLSearchParams(location.search).get("scene");
+const fail = e => { $("status").hidden = false; $("status").textContent = `Could not load the scene: ${e.message ?? e}`; };
+
+const info = await fetch(`${base}/scene.json`).then(r => r.ok ? r.json() : Promise.reject(new Error(`${base}/scene.json is missing`))).catch(e => { fail(e); throw e; });
+
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(info.fov, 1, 0.001, 10000);
+scene.add(new SparkRenderer({ renderer }));
+
+// SfM has no idea which way is up, so turn the world until the average photo is upright.
+const world = new THREE.Group();
+world.quaternion.setFromUnitVectors(new THREE.Vector3(...info.up).normalize(), new THREE.Vector3(0, 1, 0));
+scene.add(world);
+world.updateMatrixWorld();
+
+const cams = info.cameras.map(c => {
+  const m = world.matrixWorld.clone().multiply(new THREE.Matrix4().set(...c.pose.flat()));
+  return { ...c, pos: new THREE.Vector3().setFromMatrixPosition(m), quat: new THREE.Quaternion().setFromRotationMatrix(m) };
+});
+const extent = new THREE.Box3().setFromPoints(cams.map(c => c.pos)).getBoundingSphere(new THREE.Sphere()).radius || 1;
+
+const dots = new THREE.Points(new THREE.BufferGeometry().setFromPoints(cams.map(c => c.pos)),
+  new THREE.PointsMaterial({ size: 9, sizeAttenuation: false, vertexColors: true, depthTest: false, transparent: true }));
+dots.visible = false;
+dots.renderOrder = 1;
+scene.add(dots);
+
+let mesh, trained = [];
+async function loadModel(i) {
+  const s = info.splats[i];
+  $("status").hidden = false;
+  $("status").textContent = "Loading…";
+  const next = new SplatMesh({ url: `${base}/${s.file}` });
+  await next.initialized;
+  if (+$("model").value !== i) return next.dispose();   // a newer choice was made while this loaded
+  if (mesh) { world.remove(mesh); mesh.dispose(); }
+  world.add(mesh = next);
+  trained = cams.filter(c => s.trained_on.includes(c.name));
+  dots.geometry.setAttribute("color", new THREE.Float32BufferAttribute(
+    cams.flatMap(c => s.trained_on.includes(c.name) ? [1, .6, .1] : [.45, .45, .45]), 3));
+  $("status").hidden = true;
+  label();
+}
+
+function label() {
+  const c = cams[$("cam").value];
+  $("camname").textContent = `Photo ${+$("cam").value + 1} of ${cams.length}` + (trained.includes(c) ? " (trained on)" : " (not trained on)");
+}
+// The camera eases toward `goal`, which is what every control moves.
+const goal = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+let tour = null;
+function goTo(i, jump) {
+  stopTour();
+  $("cam").value = i;
+  goal.pos.copy(cams[i].pos);
+  goal.quat.copy(cams[i].quat);
+  if (jump) { camera.position.copy(goal.pos); camera.quaternion.copy(goal.quat); }
+  $("photo").src = `${base}/dense/images/${cams[i].name}`;
+  label();
+}
+function look(dx, dy) {
+  leavePhoto();
+  const e = new THREE.Euler().setFromQuaternion(goal.quat, "YXZ");
+  goal.quat.setFromEuler(new THREE.Euler(THREE.MathUtils.clamp(e.x + dy * .003, -1.55, 1.55), e.y + dx * .003, 0, "YXZ"));
+}
+function move(x, up, z) {
+  leavePhoto();
+  goal.pos.add(new THREE.Vector3(x, 0, z).applyQuaternion(goal.quat));
+  goal.pos.y += up;
+}
+function leavePhoto() { stopTour(); $("real").checked = false; $("photo").hidden = true; }
+
+// The tour follows the path the camera took, smoothed, at a steady speed.
+const smooth = cams.map((_, i) => {
+  const pos = new THREE.Vector3(), ahead = new THREE.Vector3();
+  for (let k = -8; k <= 8; k++) {
+    const c = cams[THREE.MathUtils.clamp(i + k, 0, cams.length - 1)], w = Math.exp(-k * k / 32);
+    pos.addScaledVector(c.pos, w);
+    ahead.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(c.quat), w);
+  }
+  const total = [...Array(17).keys()].reduce((t, k) => t + Math.exp(-((k - 8) ** 2) / 32), 0);
+  return { pos: pos.divideScalar(total), ahead: ahead.normalize() };
+});
+function stopTour() { tour = null; $("tour").textContent = "Play tour"; }
+function startTour() {
+  leavePhoto();
+  tour = +$("cam").value < cams.length - 1 ? +$("cam").value : 0;
+  $("tour").textContent = "Stop tour";
+}
+function advanceTour(distance) {
+  while (distance > 0 && tour !== null) {
+    const i = Math.floor(tour);
+    if (i >= cams.length - 1) return stopTour();
+    const gap = Math.max(smooth[i].pos.distanceTo(smooth[i + 1].pos), extent * .002), left = (i + 1 - tour) * gap;
+    if (distance < left) { tour += distance / gap; distance = 0; } else { tour = i + 1; distance -= left; }
+  }
+  const i = Math.min(Math.floor(tour), cams.length - 2), f = tour - i, a = smooth[i], b = smooth[i + 1];
+  goal.pos.lerpVectors(a.pos, b.pos, f);
+  const eye = new THREE.Matrix4().lookAt(new THREE.Vector3(), a.ahead.clone().lerp(b.ahead, f), new THREE.Vector3(0, 1, 0));
+  goal.quat.setFromRotationMatrix(eye);
+  $("cam").value = Math.round(tour);
+  label();
+}
+
+info.splats.forEach((s, i) => $("model").add(new Option(s.label, i)));
+$("cam").max = cams.length - 1;
+$("model").onchange = e => loadModel(+e.target.value).catch(fail);
+$("cam").oninput = e => goTo(+e.target.value);
+$("real").onchange = e => { if (e.target.checked) goTo(+$("cam").value); };
+$("tour").onclick = () => tour === null ? startTour() : stopTour();
+$("dots").onchange = e => dots.visible = e.target.checked;
+
+const held = new Set(), fingers = new Map(), canvas = renderer.domElement;
+addEventListener("keydown", e => { if (!e.metaKey && !e.ctrlKey && e.target.tagName !== "SELECT") held.add(e.code); });
+addEventListener("keyup", e => held.delete(e.code));
+addEventListener("blur", () => held.clear());
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); document.activeElement.blur(); };
+canvas.onpointerup = canvas.onpointercancel = e => fingers.delete(e.pointerId);
+canvas.onpointermove = e => {
+  const was = fingers.get(e.pointerId);
+  if (!was) return;
+  fingers.set(e.pointerId, e);
+  const dx = e.clientX - was.clientX, dy = e.clientY - was.clientY;
+  if (fingers.size === 1) return look(dx, dy);
+  const other = [...fingers.values()].find(f => f.pointerId !== e.pointerId), apart = f => Math.hypot(f.clientX - other.clientX, f.clientY - other.clientY);
+  const k = extent * .002;
+  move(-dx * k / 2, dy * k / 2, (apart(was) - apart(e)) * k);   // pinch to go forward or back, drag two fingers to slide
+};
+canvas.addEventListener("wheel", e => { e.preventDefault(); move(0, 0, e.deltaY * extent * .0008); }, { passive: false });
+
+const resize = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+addEventListener("resize", resize);
+resize();
+goTo(0, true);
+loadModel(0).catch(fail);
+
+const ahead = q => new THREE.Vector3(0, 0, -1).applyQuaternion(q);   // viewing direction, ignoring roll
+let last = performance.now(), slow = 0;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(now - last, 100) / 1000;
+  slow = now - last > 30 ? slow + 1 : Math.max(slow - 1, 0);
+  if (slow > 60 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); slow = 0; }   // struggling: draw fewer pixels
+  last = now;
+  const step = dt * extent * (held.has("ShiftLeft") || held.has("ShiftRight") ? 1.5 : .5);
+  const axis = (plus, minus) => held.has(plus) - held.has(minus);
+  const x = axis("KeyD", "KeyA"), y = axis("KeyE", "KeyQ"), z = axis("KeyS", "KeyW");
+  if (x || y || z) move(x * step, y * step, z * step);
+  if (tour !== null) advanceTour(dt * extent * .15);
+  const ease = 1 - Math.exp(-dt * 9);
+  camera.position.lerp(goal.pos, ease);
+  camera.quaternion.slerp(goal.quat, ease);
+  // the photo lines up only once the camera has arrived
+  $("photo").hidden = !$("real").checked || camera.position.distanceTo(goal.pos) > extent * .002;
+  if (trained.length) {
+    const near = trained.reduce((a, b) => a.pos.distanceTo(camera.position) < b.pos.distanceTo(camera.position) ? a : b);
+    const off = near.pos.distanceTo(camera.position) / extent * 100, turn = ahead(near.quat).angleTo(ahead(camera.quaternion)) * 180 / Math.PI;
+    $("off").textContent = `Nearest training photo: ${off.toFixed(0)}% of the capture radius away, turned ${turn.toFixed(0)}°`;
+  }
+  renderer.render(scene, camera);
+});
+</script>
+</html>

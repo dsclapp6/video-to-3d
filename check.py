@@ -1,0 +1,63 @@
+"""Fast checks, no downloads or GPU: .venv/bin/python check.py"""
+import tempfile
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from sparse import angle_to_nearest, spread
+from splat import extract_frames, missing, pick_sharpest, psnr, sharpness, split, ssim
+
+rng = np.random.default_rng(0)
+img = cv2.GaussianBlur(rng.random((240, 320, 3)).astype(np.float32), (0, 0), 2)
+img = (img - img.min()) / (img.max() - img.min())
+photo = (img * 255).astype(np.uint8)
+
+# frame selection: blurred copies lose, one frame per time slot, order kept
+blurred = cv2.GaussianBlur(photo, (0, 0), 4)
+assert sharpness(photo) > 2 * sharpness(blurred)
+assert pick_sharpest([1, 9, 2, 3, 1, 8, 7, 0, 0], 3) == [1, 5, 6]
+assert pick_sharpest([5, 6], 10) == [0, 1]
+with tempfile.TemporaryDirectory() as d:
+    d = Path(d)
+    vid = cv2.VideoWriter(str(d / "v.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 30, (320, 240))
+    for i in range(30):
+        vid.write(photo if i % 10 == 4 else blurred)
+    vid.release()
+    assert extract_frames(d / "v.mp4", d / "out", 3, 1000) == ["0:00"] * 3
+    assert [p.stem for p in sorted((d / "out").iterdir())] == ["00004", "00014", "00024"]
+    # photo folder: the odd-sized one is dropped, big ones are shrunk
+    (d / "in").mkdir()
+    for i in range(3):
+        cv2.imwrite(str(d / f"in/{i}.png"), photo)
+    cv2.imwrite(str(d / "in/portrait.png"), photo.transpose(1, 0, 2))
+    assert extract_frames(d / "in", d / "out", 99, 160) == ["0.png", "1.png", "2.png"]
+    assert cv2.imread(str(d / "out/00000.jpg")).shape == (120, 160, 3)
+
+# the message about footage that could not be placed
+assert missing(["0:01", "0:02", "0:03", "0:04", "0:05"], [1, 0, 0, 1, 0]) == ["0:02 to 0:03 (2)", "0:05 (1)"]
+assert missing(["0:01", "0:02"], [1, 1]) == []
+
+# split: disjoint, complete, every 8th; sparse picks never touch the held-out set
+names = [f"{i:05d}.jpg" for i in range(100)]
+tr, te = split(names)
+assert not set(tr) & set(te) and set(tr) | set(te) == set(names) and te == names[::8]
+for n in (3, 6, 12, 50):
+    for offset in (0, 1 / 3, 2 / 3):
+        chosen = spread(tr, n, offset)
+        assert len(set(chosen)) == n and not set(chosen) & set(te)
+
+# metrics against values worked out by hand
+assert psnr(img, img) == float("inf") and abs(ssim(img, img) - 1) < 1e-9
+assert abs(psnr(np.zeros((32, 32, 3)), np.full((32, 32, 3), 0.1)) - 20) < 1e-9
+a, b = np.full((32, 32, 3), 0.2), np.full((32, 32, 3), 0.6)   # flat images: only the brightness term is left
+assert abs(ssim(a, b) - (2 * 0.2 * 0.6 + 1e-4) / (0.2**2 + 0.6**2 + 1e-4)) < 1e-9
+assert ssim(img, cv2.GaussianBlur(img, (0, 0), 3)) < 0.9
+
+# angle between viewing directions
+def facing(deg):
+    c, s, p = np.cos(np.radians(deg)), np.sin(np.radians(deg)), np.eye(4)
+    p[:3, :3] = [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+    return p
+assert abs(angle_to_nearest(facing(30), [facing(0), facing(50)]) - 20) < 1e-6
+print("all checks passed")
