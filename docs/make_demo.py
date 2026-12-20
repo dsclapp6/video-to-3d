@@ -12,7 +12,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
-from splat import poses_of, prepare, render, save_rgb, train, write_training_set
+from splat import poses_of, prepare, render, train, write_training_set
 
 SECONDS, FPS, LOOP = 16, 30, 8
 
@@ -58,16 +58,18 @@ if __name__ == "__main__":
     trainer.export_ply(str(scene / "splat.ply"))
 
     path = orbit(poses, SECONDS * FPS)
-    frames = [render(trainer, p, list(poses.values())) for p in path]
-    frames = [f[: f.shape[0] // 2 * 2, : f.shape[1] // 2 * 2] for f in frames]  # H.264 needs even sides
-    h, w = frames[0].shape[:2]
+    cameras, frames = list(poses.values()), []
+    for p in path:
+        f = (render(trainer, p, cameras) * 255).round().astype(np.uint8)
+        h, w = f.shape[0] // 2 * 2, f.shape[1] // 2 * 2  # H.264 needs even sides
+        frames.append(f[:h, :w].copy())
     video = cv2.VideoWriter(str(demo / "demo.mp4"), cv2.VideoWriter_fourcc(*"avc1"), FPS, (w, h))
     for f in frames:
-        video.write(cv2.cvtColor((f * 255).round().astype(np.uint8), cv2.COLOR_RGB2BGR))
+        video.write(cv2.cvtColor(f, cv2.COLOR_RGB2BGR))
     video.release()
-    save_rgb(demo / "still.jpg", frames[0])
+    Image.fromarray(frames[0]).save(demo / "still.jpg", quality=92)
     # the loop plays the same lap faster
-    small = [Image.fromarray((f * 255).astype(np.uint8)).resize((720, 720 * h // w), Image.LANCZOS)
+    small = [Image.fromarray(f).resize((720, 720 * h // w), Image.LANCZOS)
              for f in frames[:: len(frames) // (LOOP * 15)]]
     small[0].save(demo / "demo.webp", save_all=True, append_images=small[1:], duration=1000 // 15, loop=0, quality=60, method=6)
     for f in sorted(demo.iterdir()):
