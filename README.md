@@ -6,7 +6,7 @@ Turn a video into a 3D scene you can fly through.
 
 No camera took this shot. The scene was built from 185 ordinary photos of a garden table, and every frame here is drawn from a viewpoint in between them.
 
-The photos are from a **public dataset**, Mip-NeRF 360. The browser version was tested on four phone clips. **The Mac program has not been tried on a phone video yet.** The biggest limit: the scene holds up near where the camera went and falls apart far from it.
+The photos are from a **public dataset**, Mip-NeRF 360. Both versions were also tested on four public phone clips. The biggest limit: the scene holds up near where the camera went and falls apart far from it.
 
 ## How it works
 
@@ -69,7 +69,8 @@ Without WebGPU you still get the camera path and a rough sketch. To run it yours
 | Handheld desk video, 87 s, 640x480 | 25 frames it never saw | 26.4 dB PSNR, 0.915 SSIM |
 | Same video: path of the camera | Motion capture, 22 m walk | 7.6 cm typical error, 17 cm worst |
 | Garden, 161 photos | 24 photos it never saw | 29.3 dB PSNR, 0.894 SSIM |
-| Mac program on a phone video | | Not tested |
+| Mac program, three steady phone clips | 25 frames of each it never saw | 29.1 to 31.3 dB PSNR, 0.902 to 0.938 SSIM |
+| Mac program, one fast, shaky phone clip | 25 frames it never saw | 25.9 dB PSNR, 0.881 SSIM |
 | Browser, three steady phone clips | Frames kept out of training | 24.3 to 25.5 dB PSNR |
 | Browser, one fast, shaky phone clip | Frames kept out of training | 23.6 dB PSNR |
 | Browser: path of the camera in the desk video | The Mac program's path | Typically 2% of the path's width and 4 degrees off |
@@ -78,6 +79,7 @@ PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 
 
 - **Anything that moves** while you film turns into smears.
 - **Shiny, see-through or blank surfaces** confuse step 2.
+- **A scene can open on its side in the Mac viewer.** It takes "up" from the top of each picture. One phone clip was filmed with the phone turned and its file didn't say so, so that scene lies on its side.
 - **There is no real size.** Video can't tell a room from a doll's house.
 - **It needs many viewpoints.** I tested three scenes with 3 to 50 photos each. With 3 or 6 photos they came apart. It took 24 to 50, all the way around, to look believable. [The full test](docs/how-many-cameras.md) has the pictures.
 

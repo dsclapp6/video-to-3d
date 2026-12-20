@@ -88,6 +88,10 @@ The example clip had a screen on the wall that scrolled past a Wi-Fi name and pa
 
 On the shaky clip, some runs lost the camera for a third of the video and another lost it for 1%. Even on a steady clip the angle error was 1.6 degrees in one run and 3.3 in the next. I had first written down the good number. The README gives the larger one.
 
+### Four phone clips, and one bike on its side
+
+The Mac program had only seen older test footage, so I ran it on the same four phone clips as the website. It placed all 200 frames of each one, even the shaky clip. Three scored 29.1 to 31.3 decibels and the shaky one 25.9. The bike scene came out sharp but lying on its side, because the phone was turned and the file didn't say so. The website measures "up" a better way. The Mac viewer doesn't do that yet.
+
 ### The checks passed on broken code
 
 I planted 12 faults in copies of the code, one at a time, to see if the self-checks noticed. They missed 5. The worst one left the test photos' cameras in the training set, which could make every score look better than it is. I then compared the training folder behind every published score from the Mac program with its test photos, and none overlapped. The checks now catch all 12, and training stops if a test photo gets in.
@@ -99,6 +103,7 @@ I planted 12 faults in copies of the code, one at a time, to see if the self-che
 
 ## What's next
 
+- Give the Mac viewer the website's way of finding "up".
 - Try the website on real phones. So far it has run at phone size on a Mac, not on a phone.
 - Film the same thing with several cameras at once, so that moving people can be captured too.
 - Repeat the test with a method designed for very few photos. This one is the standard recipe.
