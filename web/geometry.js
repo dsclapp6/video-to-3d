@@ -32,6 +32,19 @@ export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * 
 // where the camera stood
 export const center = T => [0, 1, 2].map(c => -(T[c] * T[9] + T[3 + c] * T[10] + T[6 + c] * T[11]));
 
+// How far is a view from what was filmed? Up to 1 it still looks right. That allows a quarter of the filmed path's width
+// (a unit is the usual distance to the scene), and .25 radians of turn, away from the closest filmed photo.
+export function filmed(poses) {
+  const eyes = poses.map(center), reach = Math.max(.05, Math.min(.3, .25 * Math.max(...eyes.flatMap(a => eyes.map(b => Math.hypot(...add(a, b, -1)))))));
+  return (eye, ahead) => {
+    let far = Infinity, i = 0;
+    poses.forEach((P, n) => { const f = Math.hypot(Math.hypot(...add(eye, eyes[n], -1)) / reach, Math.acos(Math.min(1, P[6] * ahead[0] + P[7] * ahead[1] + P[8] * ahead[2])) / .25); if (f < far) { far = f; i = n; } });
+    return { far, eye: eyes[i], ahead: poses[i].slice(6, 9) };
+  };
+}
+// how much of a step is left at that distance: all of it up to 1, none at 1.6
+export const give = far => Math.max(0, Math.min(1, (1.6 - far) / .6));
+
 // a small motion (turn wx wy wz, shift vx vy vz) applied on the camera side
 export function nudge(T, d, o = 0) {
   const a = d[o], b = d[o + 1], c = d[o + 2], t2 = a * a + b * b + c * c, t = Math.sqrt(t2);

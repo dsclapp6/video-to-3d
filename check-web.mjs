@@ -1,6 +1,6 @@
 // Fast checks of the camera math in the website and the viewer against made-up scenes with known answers: node check-web.mjs
 import assert from "node:assert/strict";
-import { bundle, findPose, identity, level, nudge, project } from "./web/geometry.js";
+import { bundle, center, filmed, findPose, give, identity, level, nudge, project } from "./web/geometry.js";
 import { pyramid, slide } from "./web/tracker.js";
 import { shuffle } from "./web/view.js";
 
@@ -50,6 +50,14 @@ const held = turned => Array.from({ length: 9 }, (_, i) => {
 for (const [turned, quarters] of [[0, 0], [1, 3]]) {
   const error = Math.acos(-level(held(turned), quarters)[1]) * 180 / Math.PI;
   assert(error < 3, `"up" is off by ${error.toFixed(1)} degrees`);
+}
+// the limit on looking around follows the filmed path: fine on it, stopped well outside it, and the same whatever way is up
+for (const turned of [0, 1]) {
+  const path = held(turned).map((P, i) => [...P.slice(0, 9), -i * .1, 0, 0]), near = filmed(path), P = path[4], ahead = P.slice(6), back = d => center(P).map((v, k) => v - ahead[k] * d);
+  assert(near(center(P), ahead.slice(0, 3)).far < 1e-3);
+  assert(near(back(.1), ahead.slice(0, 3)).far < 1 && give(near(back(.1), ahead.slice(0, 3)).far) === 1);
+  assert(give(near(back(.6), ahead.slice(0, 3)).far) === 0, "zooming far out must stop");
+  assert(give(near(center(P), ahead.slice(0, 3).map(v => -v)).far) === 0, "looking away must stop");
 }
 // mixing up the dots keeps every one of them, bit for bit
 for (const n of [1, 2, 1000, 1001]) {

@@ -115,6 +115,10 @@ For the handle to work, the scene has to line up exactly with the frame. So I sc
 
 Testing the new page turned up two faults. The message for browsers without 3D graphics was wiped a moment after it appeared, and an arrow key moved the handle by a hundredth, which you could hardly see.
 
+### One drag and the plant fell apart
+
+A finished scan looked good until you touched it. A normal sideways drag swung the view far past anywhere the phone had been, where the computer had only guessed, and the plant turned to mush. So the page now knows where the phone was. Near the filmed path you move freely. Further out each drag does less, until it stops, and when you let go the view eases back. The limit comes from the scan itself: about a quarter of the width of the walk, and about 14 degrees of turn. I picked those by looking at rows of pictures from four scans, taken further and further out.
+
 ## What surprised me
 
 - More photos along the same path do not buy views from above. Photos from another height do. With 219 photos of the truck, taken from head height, the view from 50 degrees higher still falls apart.

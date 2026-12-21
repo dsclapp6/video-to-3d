@@ -1,4 +1,4 @@
-import { add, center, cross, dot, level, solve, toCamera, unit } from "./geometry.js";
+import { add, center, cross, dot, filmed, give, level, solve, toCamera, unit } from "./geometry.js";
 import { View, shuffle, unpack } from "./view.js";
 import { Scan, ply } from "./scan.js";
 
@@ -35,9 +35,37 @@ const hands = () => {
   sway = following = null;
   if ($("count").classList.contains("hint")) say($("title").textContent);
 };
-function turn(dx, dy) { hands(); goal.yaw += dx * .006; goal.pitch = Math.max(-1.5, Math.min(1.5, goal.pitch + dy * .006)); }
-function slide(x, y, z) { hands(); const a = axes(goal), s = goal.dist; goal.target = add(add(add(goal.target, a[0], x * s), a[1], y * s), a[2], z * s); }
-function closer(k) { hands(); goal.dist *= k; if (goal.dist < .12) { goal.target = add(goal.target, axes(goal)[2], .12 - goal.dist); goal.dist = .12; } goal.dist = Math.min(goal.dist, 40); }
+// A scan only looks right near where it was filmed. Steps away from there shrink, and letting go eases back.
+let near = null, wheeled = 0;
+const eyeOf = c => add(c.target, axes(c)[2], -c.dist), stray = () => near(eyeOf(goal), axes(goal)[2]);
+function walk(size, step) {   // small steps, so a fast drag meets the same resistance as a slow one
+  const n = near ? Math.ceil(Math.abs(size) / .02) : 1;
+  for (let i = 0; i < n; i++) {
+    const was = goal, { far } = near ? stray() : { far: 0 };
+    goal = { ...was }; step(1 / n);
+    if (far > 1 && stray().far > far) { goal = { ...was }; step(give(far) / n); }
+  }
+}
+function settle(dt) {
+  if (!near || sway || fingers.size || held.size || performance.now() - wheeled < 250) return;
+  const s = stray(), k = 1 - Math.exp(-dt * 4), eye = eyeOf(goal);
+  if (s.far > 1) aim(add(eye, add(s.eye, eye, -1), k), add(goal.target, add(add(s.eye, s.ahead, goal.dist), goal.target, -1), k));
+}
+function turn(dx, dy) {
+  hands();
+  const s = near ? .003 : .006;
+  walk(dx * s, k => goal.yaw += dx * s * k);
+  walk(dy * s, k => goal.pitch = Math.max(-1.5, Math.min(1.5, goal.pitch + dy * s * k)));
+}
+function slide(...by) { hands(); by.forEach((v, i) => walk(v, k => goal.target = add(goal.target, axes(goal)[i], v * goal.dist * k))); }
+function closer(by) {
+  hands();
+  walk(Math.log(by), k => {
+    goal.dist *= by ** k;
+    if (goal.dist < .12) { goal.target = add(goal.target, axes(goal)[2], .12 - goal.dist); goal.dist = .12; }
+    goal.dist = Math.min(goal.dist, 40);
+  });
+}
 
 const canvas = $("view"), fingers = new Map();
 canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); });
@@ -56,7 +84,7 @@ canvas.addEventListener("pointermove", e => {
 for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, e => fingers.delete(e.pointerId));
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 // a plain wheel scrolls the page unless the visitor has clicked into the scene; a trackpad pinch always zooms
-canvas.addEventListener("wheel", e => { if (!e.ctrlKey && document.activeElement !== canvas) return; e.preventDefault(); closer(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? .01 : .002))); }, { passive: false });
+canvas.addEventListener("wheel", e => { if (!e.ctrlKey && document.activeElement !== canvas) return; e.preventDefault(); wheeled = performance.now(); closer(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? .01 : .002))); }, { passive: false });
 const held = new Set(), KEYS = ["w", "a", "s", "d", "q", "e", "arrowleft", "arrowright", "arrowup", "arrowdown", "+", "=", "-"];
 // a quick tap moves too, even if the key is up again before the next frame
 canvas.addEventListener("keydown", e => { const k = e.key.toLowerCase(); if (KEYS.includes(k) && !e.ctrlKey && !e.metaKey) { if (!held.has(k)) { held.add(k); keys(.07); } e.preventDefault(); } });
@@ -82,6 +110,7 @@ function frame(t) {
   last = t;
   if (!visible || !view) return;
   keys(dt);
+  settle(dt);
   if (sway) { sway.t += dt; goal.yaw = sway.yaw + (sway.wide ? sway.t * .12 : Math.sin(sway.t * .35) * sway.arc); goal.pitch = sway.pitch + Math.sin(sway.t * .23) * (sway.wide ? .07 : .05); }
   gather(dt);
   const k = 1 - Math.exp(-dt * (following ? 4 : 10));
@@ -160,7 +189,7 @@ function leave() {   // let go of whatever is running
   video.removeAttribute("src");
   if (current) URL.revokeObjectURL(current);
   current = null;
-  data = null;
+  data = near = null;
   $("camera").hidden = true;
   $("progress").hidden = true;
   $("dots").getContext("2d").clearRect(0, 0, 9999, 9999);
@@ -246,7 +275,7 @@ function finished(s) {
   canvas.focus({ preventScroll: true });
   if (following) { following = null; up = level(track = scan.poses); home(track); sway = still ? null : { ...goal, t: 0, arc: .25 }; }
   const keep = data;
-  scan = null; leave(); data = keep;
+  scan = null; leave(); data = keep; near = filmed(track);
 }
 function problem(message, advice) { leave(); arriving = null; view?.setPath(null); stage.dataset.mode = "error"; buttons("start"); say(message, advice); }
 
