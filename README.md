@@ -57,6 +57,7 @@ The first run installs what it needs into the project folder. When the scene is 
 | `.venv/bin/python get_demo.py && ./splat data/garden` | Build the garden scene (195 MB download). The clip above used larger photos and 20,000 steps |
 | `.venv/bin/python check.py` | Run the fast self-checks |
 | `.venv/bin/python docs/desk_test.py` | Repeat the two desk-video results below (downloads 27 MB) |
+| `.venv/bin/python docs/phone_test.py` | Repeat the four phone-clip rows below (downloads 250 MB) |
 
 In the viewer, press **Play tour**, or drag to look and use W A S D to move. A slider jumps to any frame, and a checkbox lays the real picture over the scene.
 
@@ -87,7 +88,7 @@ Without WebGPU you still get the camera path and a rough sketch. To run it yours
 | Handheld desk video, 87 s, 640x480 | 25 frames it never saw | 26.4 dB PSNR, 0.915 SSIM |
 | Same video: path of the camera | Motion capture, 22 m walk | 7.6 cm typical error, 17 cm worst |
 | Garden, 161 photos | 24 photos it never saw | 29.3 dB PSNR, 0.894 SSIM |
-| Mac program, three steady phone clips | 25 frames of each it never saw | 29.1 to 31.3 dB PSNR, 0.902 to 0.938 SSIM |
+| Mac program, three steady phone clips | 25 frames of each it never saw | 29.1 to 31.2 dB PSNR, 0.903 to 0.938 SSIM |
 | Mac program, one fast, shaky phone clip | 25 frames it never saw | 25.9 dB PSNR, 0.881 SSIM |
 | Browser, three steady phone clips | Frames kept out of training | 24.3 to 25.5 dB PSNR |
 | Browser, one fast, shaky phone clip | Frames kept out of training | 23.6 dB PSNR |

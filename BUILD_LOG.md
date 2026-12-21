@@ -99,7 +99,9 @@ On the shaky clip, some runs lost the camera for a third of the video and anothe
 
 The Mac program had only seen older test footage, so I ran it on the same four phone clips as the website. It placed all 200 frames of each one, even the shaky clip. Three scored 29.1 to 31.3 decibels and the shaky one 25.9. The bike scene came out sharp but lying on its side, because the phone was turned and the file didn't say so. The shaky clip, of a coffee machine, had the same problem.
 
-The Mac viewer now finds "up" the way the website does, using the same code: from the left and right sides of the pictures, which stay level when you tilt the phone down. That doesn't cure the bike, because nothing in the file says which side of the picture is the top. So it also has the website's **Turn upright** button, and one click fixed both scenes.
+The Mac viewer now finds "up" the way the website does, using the same code: from the left and right sides of the pictures, which stay level when you tilt the phone down. That doesn't cure the bike, because nothing in the file says which side of the picture is the top. So it also has the website's **Turn upright** button, and one click fixed both scenes. At first the browser remembered the turn, but a browser keeps a separate memory for each port, and a second viewer opens on another port. So the turn is now saved in the scene's own folder.
+
+`docs/phone_test.py` now repeats all four phone results. Its first two runs died because the site with the clips was busy or went silent halfway, so downloads now try again. The full run then landed within 0.1 decibels of the first scores on every clip, and the README gives the new ones.
 
 ### The checks passed on broken code
 
