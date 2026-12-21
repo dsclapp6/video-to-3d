@@ -176,7 +176,7 @@ async function begin(live) {
   arriving = null;
   if (view) { Object.assign(view, { settled: 0, band: 12000, crowd: Infinity }); view.set(new Float32Array(0), DUST); view.setPath(null); }
   buttons("during");
-  $("stop").textContent = "Finish now";
+  $("stop").hidden = false;
   lock = await navigator.wakeLock?.request("screen").catch(() => null);
   const mine = scan = new Scan(video, { live, small, gpu: !!navigator.gpu, on: {
     state: s => scan === mine && progress(s, live),
@@ -238,7 +238,6 @@ function progress(s, live) {
 function finished(s) {
   stage.dataset.mode = "scene";
   $("progress").hidden = true;
-  $("stop").hidden = false;
   buttons("after");
   view?.set(data);
   say(!s.trained ? "This browser can only sketch the scene." : s.lost > .1 ? `The camera got lost for ${Math.round(s.lost * 100)}% of the video.` : "Step inside.",
@@ -248,7 +247,7 @@ function finished(s) {
   const keep = data;
   scan = null; leave(); data = keep;
 }
-function problem(message, advice) { leave(); arriving = null; view?.setPath(null); $("stop").hidden = false; stage.dataset.mode = "error"; buttons("start"); say(message, advice); }
+function problem(message, advice) { leave(); arriving = null; view?.setPath(null); stage.dataset.mode = "error"; buttons("start"); say(message, advice); }
 
 $("film").onclick = async () => {
   if (!navigator.mediaDevices?.getUserMedia || !video.requestVideoFrameCallback) return problem("This browser has no camera to offer.", "Choose a video instead.");
@@ -284,7 +283,7 @@ addEventListener("dragover", e => { e.preventDefault(); document.body.classList.
 addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
 addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("drop"); const f = e.dataTransfer.files[0]; if (f) open(f); });
 $("stop").onclick = () => scan?.stop();
-$("cancel").onclick = () => { $("stop").hidden = false; garden(); };
+$("cancel").onclick = garden;
 $("pick").onclick = () => $("file").click();
 $("example").onclick = () => { stage.scrollIntoView({ behavior: still ? "auto" : "smooth" }); canvas.focus({ preventScroll: true }); open("example.mp4"); };
 $("roll").onclick = () => { turned = (turned + 1) % 4; up = level(track, turned); sway = null; home(track); jump(); };
