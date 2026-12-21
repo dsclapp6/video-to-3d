@@ -8,7 +8,7 @@ No camera took this shot. The scene was built from 185 ordinary photos of a gard
 
 The photos are from a **public dataset**, Mip-NeRF 360. Both the Mac program and the website were also tested on four public phone clips. The biggest limit: the scene holds up near where the camera went and falls apart far from it.
 
-**Try it in your browser: [splat.darioushclapp.com](https://splat.darioushclapp.com).** Film something with your camera, or pick a video, and the scene grows while you watch.
+**Try it in your browser: [splat.darioushclapp.com](https://splat.darioushclapp.com).** Film something with your camera, or pick a video, and the scene grows while you watch. With no video at hand, press **Watch it build** to see an example clip turned into a scene.
 
 ## How it works
 
@@ -113,6 +113,8 @@ With 219 photos of a truck, the view from above still fell to pieces. The [build
 
 **Built on:** two libraries do the hardest steps. [COLMAP](https://colmap.github.io), through `pycolmap` (BSD), finds the camera. [msplat](https://github.com/rayanht/msplat) (Apache 2.0) trains the splats on the Mac's graphics chip. [Spark](https://sparkjs.dev) and [three.js](https://threejs.org) (both MIT, included in `viewer/vendor/`) draw the scene in the browser. The method is from [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) (Kerbl et al., 2023).
 
-**Pictures:** the garden is from [Mip-NeRF 360](https://jonbarron.info/mipnerf360/) (Barron et al., 2022), released under [CC BY 4.0](https://smerf-3d.github.io/#data); the renders here are made from it. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The phone clips are from the [Spectacular AI smartphone dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The example clip in `web/` was made smaller, its sound was removed, and a screen on the wall was painted over. The clip and the scene made from it stay under that license.
+**Pictures:** the garden is from [Mip-NeRF 360](https://jonbarron.info/mipnerf360/) (Barron et al., 2022), released under [CC BY 4.0](https://smerf-3d.github.io/#data); the renders here are made from it. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The phone clips are from the [Spectacular AI smartphone dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The example clip in `web/` was made smaller, its sound was removed, and a screen on the wall was painted over. The clip, and the frame and scene made from it, stay under that license.
+
+**Website typefaces:** Young Serif and Atkinson Hyperlegible Next (SIL Open Font License).
 
 The code is under the [MIT License](LICENSE).
