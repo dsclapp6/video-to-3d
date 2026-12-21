@@ -8,10 +8,10 @@ body { background: var(--night); color: var(--ink); font: 19px/1.5 Atkinson, sys
 a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--gold); }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
 h1, h2, #title { font-family: "Young Serif", Georgia, serif; font-weight: 400; line-height: 1; letter-spacing: -.02em; text-wrap: balance; }
-button, .button { min-height: 54px; padding: 10px 26px; font: 700 19px/1.2 Atkinson, system-ui, sans-serif; color: var(--ink); background: #120f0bb3; border: 2px solid #f6efe266; border-radius: 6px; cursor: pointer; }
-button:hover { border-color: var(--ink); }
-button.main { background: var(--gold); border-color: var(--gold); color: #1c1409; }
-button.main:hover { background: #ffcf76; border-color: #ffcf76; }
+button, .button { min-height: 54px; padding: 10px 26px; font: 700 19px/1.2 Atkinson, system-ui, sans-serif; color: var(--ink); background: none; border: 0; border-radius: 0; cursor: pointer; text-decoration: underline 1px; text-underline-offset: 7px; }
+button:hover { text-decoration-thickness: 2px; }
+button.main { background: var(--gold); color: #1c1409; text-decoration: none; }
+button.main:hover { background: #ffcf76; }
 
 /* both screens: a scene from edge to edge, with the words on top */
 #stage, #how { position: relative; height: 100vh; height: 100svh; min-height: 480px; overflow: hidden; background: var(--night); user-select: none; -webkit-user-select: none; }
@@ -42,20 +42,19 @@ h1 span { display: inline-block; }
 #down svg { display: block; fill: none; stroke: var(--ink); stroke-width: 2.5; }
 #stage:not([data-mode=idle]) #down { display: none; }
 
-/* what the camera sees: large while filming starts, then a corner inset */
-#camera { position: absolute; top: var(--edge); right: var(--edge); width: min(34vw, 400px); border-radius: 6px; overflow: hidden; background: #000; pointer-events: none; }
-#camera video { display: block; width: 100%; height: auto; max-height: 40vh; object-fit: cover; }
+/* what the camera sees fills the screen while filming starts; after that it keeps playing for the tracker, unseen */
+#camera { position: absolute; inset: 0; opacity: 0; background: #000; pointer-events: none; }
+#camera video { display: block; width: 100%; height: 100%; object-fit: contain; }
 #dots { position: absolute; inset: 0; width: 100%; height: 100%; }
-[data-mode=starting] #camera { inset: 0; width: 100%; border-radius: 0; }
-[data-mode=starting] #camera video { height: 100%; max-height: none; object-fit: contain; }
-body.drop #stage::after { content: "Drop your video"; position: fixed; inset: 16px; z-index: 1; display: grid; place-items: center; font: 60px "Young Serif", serif; color: #1c1409; background: #f5b84aeb; border-radius: 6px; }
+[data-mode=starting] #camera { opacity: 1; }
+body.drop #stage::after { content: "Drop your video"; position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; font: 60px "Young Serif", serif; color: #1c1409; background: #f5b84aeb; }
 
 #how h2 { position: absolute; top: 0; left: 0; right: 0; padding: var(--edge) var(--edge) 120px; font-size: clamp(44px, 6.6vw, 108px); background: linear-gradient(#120f0bd9, #120f0b00); pointer-events: none; }
 #how figure { position: absolute; inset: auto 0 0; padding: 120px var(--edge) var(--edge); background: linear-gradient(#120f0b00, #120f0bd9 70%); }
 #handle { display: block; width: 100%; height: 64px; margin: 0; appearance: none; background: linear-gradient(90deg, var(--gold) calc(var(--at, 0) * 100%), #f6efe24d 0) center / 100% 4px no-repeat; cursor: grab; touch-action: pan-y; }
 #handle:active { cursor: grabbing; }
-#handle::-webkit-slider-thumb { appearance: none; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--gold); }
-#handle::-moz-range-thumb { width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--gold); }
+#handle::-webkit-slider-thumb { appearance: none; width: 8px; height: 52px; border: 0; border-radius: 0; background: var(--gold); }
+#handle::-moz-range-thumb { width: 8px; height: 52px; border: 0; border-radius: 0; background: var(--gold); }
 #how figcaption { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 8px; font-size: clamp(17px, 1.7vw, 24px); line-height: 1.3; color: var(--mute); }
 #how figcaption span:nth-of-type(2) { text-align: center; }
 #how figcaption span:nth-of-type(3) { text-align: right; }
@@ -83,7 +82,6 @@ noscript { display: block; padding: var(--edge); }
   #page .big { margin-top: 8px; }
 }
 @media (max-width: 700px) {
-  #camera { width: 42vw; }
   #words { padding-top: 110px; }
   #start button { flex: 1 1 40%; padding-inline: 12px; }
   #after button, #during button { flex: 1 1 auto; padding-inline: 10px; font-size: 17px; white-space: nowrap; }
