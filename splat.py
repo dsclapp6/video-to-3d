@@ -234,6 +234,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_PUT(self):
+        """The viewer saves Turn upright here, so it stays with the scene, whatever port the viewer gets."""
+        name = self.path.removeprefix("/scenes/").removesuffix("/turned")
+        body = self.rfile.read(1) if self.headers.get("Content-Length") == "1" else b""
+        # PUT needs a preflight from other sites, which this server never answers; Host stops DNS rebinding
+        ok = (self.path == f"/scenes/{name}/turned" and (HERE / "scenes" / name).is_dir() and name not in ("", ".", "..")
+              and "/" not in name and body in (b"0", b"1", b"2", b"3")
+              and self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}")
+        if ok:
+            (HERE / "scenes" / name / "turned").write_bytes(body)
+        self.send_response(204 if ok else 403)
+        self.end_headers()
+
 
 def serve(scene):
     handler = functools.partial(Handler, directory=HERE)

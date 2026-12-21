@@ -55,8 +55,8 @@ scene.add(new SparkRenderer({ renderer }));
 
 // SfM has no idea which way is up, so work it out from how the camera was held. A clip filmed with the phone turned
 // also needs quarter turns, which nothing in the file reveals: a button does those, and the choice is remembered.
-const turned = +localStorage.getItem(base) || 0;
-$("roll").onclick = () => { localStorage.setItem(base, (turned + 1) % 4); location.reload(); };
+const turned = +(await fetch(`${base}/turned`).then(r => r.ok ? r.text() : 0)) || 0;
+$("roll").onclick = () => fetch(`${base}/turned`, { method: "PUT", body: `${(turned + 1) % 4}` }).then(r => r.ok ? location.reload() : fail(new Error("the turn could not be saved")));
 const up = level(info.cameras.map(({ pose }) => [0, 1, 2].flatMap(c => pose.slice(0, 3).map(row => c ? -row[c] : row[c]))), turned);
 const world = new THREE.Group();
 world.quaternion.setFromUnitVectors(new THREE.Vector3(...up), new THREE.Vector3(0, 1, 0));

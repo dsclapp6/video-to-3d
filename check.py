@@ -1,5 +1,5 @@
 """Fast checks, no downloads or GPU: .venv/bin/python check.py"""
-import json, tempfile
+import functools, http.server, json, tempfile, threading, urllib.request
 from pathlib import Path
 
 import cv2
@@ -7,6 +7,7 @@ import numpy as np
 import pycolmap
 
 from sparse import angle_to_nearest, spread
+import splat
 from splat import extract_frames, missing, pick_sharpest, poses_of, psnr, render, sharpness, split, ssim, write_scene, \
     write_training_set
 
@@ -116,4 +117,26 @@ inside = np.array([at[n] for n in tr])
 assert np.allclose(inside.mean(0), 0, atol=1e-6) and abs(np.abs(inside).max() - 1) < 1e-6
 assert np.allclose((at[te[0]] - at[tr[0]]) * np.abs(np.array(tp)[:, :3, 3] - np.array(tp)[:, :3, 3].mean(0)).max(),
                    poses[te[0]][:3, 3] - poses[tr[0]][:3, 3], atol=1e-5)
+
+# Turn upright is saved only as one digit 0-3, only into a scene that exists, and only from this computer
+with tempfile.TemporaryDirectory() as t:
+    splat.HERE = Path(t)
+    (splat.HERE / "scenes/bike").mkdir(parents=True)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(splat.Handler, directory=t))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def put(path, body, host=None):
+        req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}{path}", body, {"Host": host} if host else {},
+                                     method="PUT")
+        try:
+            return urllib.request.urlopen(req).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    assert put("/scenes/bike/turned", b"2") == 204 and (splat.HERE / "scenes/bike/turned").read_text() == "2"
+    for path, body, host in [("/scenes/bike/turned", b"7", None), ("/scenes/bike/turned", b"23", None),
+                             ("/scenes/../turned", b"1", None), ("/scenes/car/turned", b"1", None),
+                             ("/check.py", b"1", None), ("/scenes/bike/turned", b"1", "evil.example")]:
+        assert put(path, body, host) == 403, (path, body, host)
+    assert (splat.HERE / "scenes/bike/turned").read_text() == "2" and len(list(Path(t).rglob("*"))) == 3
+    srv.shutdown()
 print("all checks passed")
