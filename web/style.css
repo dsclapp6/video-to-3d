@@ -10,6 +10,7 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--gol
 h1, h2, #title { font-family: "Young Serif", Georgia, serif; font-weight: 400; line-height: 1; letter-spacing: -.02em; text-wrap: balance; }
 button, .button { min-height: 54px; padding: 10px 26px; font: 700 19px/1.2 Atkinson, system-ui, sans-serif; color: var(--ink); background: none; border: 0; border-radius: 0; cursor: pointer; text-decoration: underline 1px; text-underline-offset: 7px; }
 button:hover { text-decoration-thickness: 2px; }
+button:not(.main) { padding-inline: 0; }
 button.main { background: var(--gold); color: #1c1409; text-decoration: none; }
 button.main:hover { background: #ffcf76; }
 
@@ -37,7 +38,7 @@ h1 span { display: inline-block; }
 #progress::-webkit-progress-bar { background: #f6efe233; }
 #progress::-webkit-progress-value { background: var(--gold); }
 #progress::-moz-progress-bar { background: var(--gold); }
-#start, #during, #after { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+#start, #during, #after { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 28px; }
 #down { position: absolute; right: calc(var(--edge) - 10px); bottom: calc(var(--edge) - 2px); width: 54px; height: 54px; padding: 12px; }
 #down svg { display: block; fill: none; stroke: var(--ink); stroke-width: 2.5; }
 #stage:not([data-mode=idle]) #down { display: none; }
@@ -83,8 +84,9 @@ noscript { display: block; padding: var(--edge); }
 }
 @media (max-width: 700px) {
   #words { padding-top: 110px; }
-  #start button { flex: 1 1 40%; padding-inline: 12px; }
-  #after button, #during button { flex: 1 1 auto; padding-inline: 10px; font-size: 17px; white-space: nowrap; }
+  #start, #during, #after { column-gap: 22px; }
+  #words button { font-size: 17px; white-space: nowrap; }
+  #words .main { padding-inline: 18px; }
   #down { display: none; }
 }
 @media (max-height: 520px) { #stage, #how { min-height: 320px; } h1, #how h2 { font-size: 48px; } #title { font-size: 34px; } #hello p { display: none; } #words, #how figure { padding-top: 60px; } #example { margin-top: 8px; } }
