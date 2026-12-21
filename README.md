@@ -8,7 +8,7 @@ No camera took this shot. The scene was built from 185 ordinary photos of a gard
 
 The photos are from a **public dataset**, Mip-NeRF 360. Both the Mac program and the website were also tested on four public phone clips. The biggest limit: the scene holds up near where the camera went and falls apart far from it.
 
-**Try it in your browser: [splat.darioushclapp.com](https://splat.darioushclapp.com).** Film something with your camera, or pick a video, and the scene grows while you watch. The video stays on your device.
+**Try it in your browser: [splat.darioushclapp.com](https://splat.darioushclapp.com).** Film something with your camera, or pick a video, and the scene grows while you watch.
 
 ## How it works
 
@@ -46,7 +46,7 @@ git clone https://github.com/dsclapp6/video-to-3d.git && cd video-to-3d
 ./splat my_room.mov
 ```
 
-The first run installs what it needs into the project folder. When the scene is ready, it opens in your browser. Nothing is uploaded.
+The first run installs what it needs into the project folder. When the scene is ready, it opens in your browser.
 
 | Command | What it does |
 |---|---|
