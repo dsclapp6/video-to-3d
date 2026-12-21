@@ -307,7 +307,8 @@ def main():
     if a.view:
         scene = HERE / "scenes" / Path(a.view).name
         if not (scene / "scene.json").exists():
-            ap.error(f"no finished scene in {scene}")
+            done = sorted(p.parent.name for p in HERE.glob("scenes/*/scene.json"))
+            ap.error(f"no finished scene called {scene.name}. Finished: {', '.join(done) or 'none yet'}")
         return serve(scene)
     if not a.input or not a.input.exists():
         ap.error("give a video file or a folder of photos that exists")

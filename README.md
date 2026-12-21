@@ -46,7 +46,14 @@ git clone https://github.com/dsclapp6/video-to-3d.git && cd video-to-3d
 ./splat my_room.mov
 ```
 
-The first run installs what it needs into the project folder. When the scene is ready, it opens in your browser.
+To scan your own room:
+
+1. Film it, following the [guide below](#filming-guide), and AirDrop the video to your Mac.
+2. In Terminal, type `./splat ` with a space after it, drag the video in, and press Return.
+3. Wait. The garden's 185 photos took about 14 minutes on a busy M4 Pro. The scene then opens in your browser.
+4. Lying on its side? Press **Turn upright**. To come back another day, run `./splat --view` and the video's name.
+
+The first run installs what it needs into the project folder. A second video with the same name replaces the first scene, so add `--name` to keep both.
 
 | Command | What it does |
 |---|---|
@@ -73,11 +80,14 @@ If part of a video can't be lined up, the program names the seconds to film agai
 
 ## In the browser
 
-The [website](https://splat.darioushclapp.com) does a lighter version of this with nothing to install. It is separate code (in [web/](web/)), all written for this project: the camera tracker, the trainer (on WebGPU, which lets a web page use the graphics chip) and the 3D view. It differs from the Mac program in three ways:
+The [website](https://splat.darioushclapp.com) does a lighter version of this with nothing to install. It is separate code (in [web/](web/)), all written for this project: the camera tracker, the trainer (on WebGPU, which lets a web page use the graphics chip) and the 3D view. It differs from the Mac program in four ways:
 
 - It works at 640 pixels wide, with about 56,000 to 140,000 splats and one color per splat from every side. The Mac program keeps more detail and lets shine change as you move.
 - It finishes about a minute after you pick a video, and it is less sharp. On the garden it scores 27.7 dB where the Mac program scores 29.3.
+- It uses only the first minute of a video, so go around once.
 - It follows the camera forward in time. If it loses track in a fast, shaky video, that part is left out.
+
+A finished scan is gone when you close the page. **Download** saves it as a `.ply` file, which most splat viewers can open.
 
 Without WebGPU you still get the camera path and a rough sketch. To run it yourself, use `python3 -m http.server -d web` and open `localhost:8000`.
 

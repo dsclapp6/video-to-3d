@@ -1,6 +1,6 @@
 import { add, center, cross, dot, filmed, give, level, solve, toCamera, unit } from "./geometry.js";
 import { View, shuffle, unpack } from "./view.js";
-import { Scan, ply } from "./scan.js";
+import { MAX_SECONDS, Scan, ply } from "./scan.js";
 
 const $ = id => document.getElementById(id), stage = $("stage"), video = $("video");
 const touch = matchMedia("(pointer: coarse)").matches, small = touch || innerWidth < 800 || (navigator.deviceMemory ?? 8) < 8;
@@ -255,8 +255,8 @@ function progress(s, live) {
   bar.hidden = false;
   if (s.progress == null) bar.removeAttribute("value"); else bar.value = s.progress;
   if (s.phase === "starting" || s.phase === "scanning") {
-    if (live) { bar.hidden = true; say(FILMING[s.tracking]); }
-    else say("Following the camera.");
+    if (live) { bar.hidden = true; say(FILMING[s.tracking], s.photos >= 40 ? "Seen it all? Press Finish now." : ""); }
+    else say("Following the camera.", Number.isFinite(video.duration) && video.duration > MAX_SECONDS + 1 ? "Only the first minute is used." : "");
   } else {
     stage.dataset.mode = "scanning";
     $("camera").hidden = true;
@@ -273,7 +273,8 @@ function finished(s) {
   say(!s.trained ? "This browser can only sketch the scene." : s.lost > .1 ? `The camera got lost for ${Math.round(s.lost * 100)}% of the video.` : "Step inside.",
     touch ? "Drag to look around. Pinch to move closer." : "Drag to look around. Scroll to move closer.", true);
   canvas.focus({ preventScroll: true });
-  if (following) { following = null; up = level(track = scan.poses); home(track); sway = still ? null : { ...goal, t: 0, arc: .25 }; }
+  track = scan.poses;   // the final path, even if the visitor has already taken over the view
+  if (following) { following = null; up = level(track); home(track); sway = still ? null : { ...goal, t: 0, arc: .25 }; }
   const keep = data;
   scan = null; leave(); data = keep; near = filmed(track);
 }

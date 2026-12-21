@@ -119,6 +119,10 @@ Testing the new page turned up two faults. The message for browsers without 3D g
 
 A finished scan looked good until you touched it. A normal sideways drag swung the view far past anywhere the phone had been, where the computer had only guessed, and the plant turned to mush. So the page now knows where the phone was. Near the filmed path you move freely. Further out each drag does less, until it stops, and when you let go the view eases back. The limit comes from the scan itself: about a quarter of the width of the walk, and about 14 degrees of turn. I picked those by looking at rows of pictures from four scans, taken further and further out.
 
+### Pretending to scan my own room
+
+Before calling it finished, I followed the steps from the start, as someone with a new video would. The website used only the first minute of a longer video and never said so, while the filming guide asked for more. While filming, nothing told you when you had enough. And the README showed a command, but not how to get the video from the phone to it. The page now says when only the first minute is used, and points to **Finish now** once it has 40 views. The README has the steps in order.
+
 ## What surprised me
 
 - More photos along the same path do not buy views from above. Photos from another height do. With 219 photos of the truck, taken from head height, the view from 50 degrees higher still falls apart.
