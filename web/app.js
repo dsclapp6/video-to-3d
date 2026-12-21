@@ -5,7 +5,11 @@ import { Scan, ply } from "./scan.js";
 const $ = id => document.getElementById(id), stage = $("stage"), video = $("video");
 const touch = matchMedia("(pointer: coarse)").matches, small = touch || innerWidth < 800 || (navigator.deviceMemory ?? 8) < 8;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const say = (text, count = "") => { if ($("title").textContent !== text) $("title").textContent = text; $("count").textContent = count; };
+const say = (text, count = "", hint = false) => {
+  if ($("title").textContent !== text) $("title").textContent = text;
+  $("count").classList.toggle("hint", hint);
+  $("count").textContent = count;
+};
 const nap = ms => new Promise(ok => setTimeout(ok, ms)), DUST = 30000;
 
 // ---- walking around ----
@@ -27,7 +31,10 @@ function aim(eye, target) {   // set the goal from a place to stand and a place 
   goal = { target, dist, yaw, pitch: Math.asin(Math.max(-1, Math.min(1, dot(o, up)))) };
 }
 const jump = () => { now = structuredClone(goal); if (view) view.dirty = true; };   // nothing is left to ease, so ask for a redraw
-const hands = () => { sway = following = null; };   // the visitor has taken over
+const hands = () => {
+  sway = following = null;
+  if ($("count").classList.contains("hint")) say($("title").textContent);
+};
 function turn(dx, dy) { hands(); goal.yaw += dx * .006; goal.pitch = Math.max(-1.5, Math.min(1.5, goal.pitch + dy * .006)); }
 function slide(x, y, z) { hands(); const a = axes(goal), s = goal.dist; goal.target = add(add(add(goal.target, a[0], x * s), a[1], y * s), a[2], z * s); }
 function closer(k) { hands(); goal.dist *= k; if (goal.dist < .12) { goal.target = add(goal.target, axes(goal)[2], .12 - goal.dist); goal.dist = .12; } goal.dist = Math.min(goal.dist, 40); }
@@ -136,7 +143,7 @@ async function garden() {
       if (ticket !== loading) return;
       view?.set(d);
       stage.classList.add("ready");
-    } catch { if (ticket === loading && view && !view.real) problem("The garden didn't load."); return; }
+    } catch { if (ticket === loading && view && !view.real) problem("The garden didn't load.", "Reload the page to try again."); return; }
   }
 }
 
@@ -234,15 +241,17 @@ function finished(s) {
   $("stop").hidden = false;
   buttons("after");
   view?.set(data);
-  say(!s.trained ? "This browser can only sketch the scene." : s.lost > .1 ? `The camera got lost for ${Math.round(s.lost * 100)}% of the video.` : "Step inside.");
+  say(!s.trained ? "This browser can only sketch the scene." : s.lost > .1 ? `The camera got lost for ${Math.round(s.lost * 100)}% of the video.` : "Step inside.",
+    touch ? "Drag to look around. Pinch to move closer." : "Drag to look around. Scroll to move closer.", true);
+  canvas.focus({ preventScroll: true });
   if (following) { following = null; up = level(track = scan.poses); home(track); sway = still ? null : { ...goal, t: 0, arc: .25 }; }
   const keep = data;
   scan = null; leave(); data = keep;
 }
-function problem(message) { leave(); arriving = null; view?.setPath(null); $("stop").hidden = false; stage.dataset.mode = "error"; buttons("start"); say(message); }
+function problem(message, advice) { leave(); arriving = null; view?.setPath(null); $("stop").hidden = false; stage.dataset.mode = "error"; buttons("start"); say(message, advice); }
 
 $("film").onclick = async () => {
-  if (!navigator.mediaDevices?.getUserMedia || !video.requestVideoFrameCallback) return problem("This browser has no camera to offer.");
+  if (!navigator.mediaDevices?.getUserMedia || !video.requestVideoFrameCallback) return problem("This browser has no camera to offer.", "Choose a video instead.");
   loading++; leave(); stage.dataset.mode = "scene"; buttons(null); say("Allow the camera to start filming.");
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } } });
@@ -251,24 +260,24 @@ $("film").onclick = async () => {
     await new Promise((ok, no) => { video.onloadedmetadata = ok; video.onerror = () => no(0); });
     begin(true);
   } catch (e) {
-    problem(e.name === "NotAllowedError" ? "Your browser blocked the camera."
-      : e.name === "NotFoundError" ? "No camera was found." : "The camera couldn't start.");
+    problem(...(e.name === "NotAllowedError" ? ["Your browser blocked the camera.", "Allow it beside the web address, then try again."]
+      : e.name === "NotFoundError" ? ["No camera was found.", "Connect one, or choose a video."] : ["The camera couldn't start.", "Close other apps that use it, then try again."]));
   }
 };
 async function open(src) {
   const ticket = ++loading;
   leave();
   stage.dataset.mode = "scene"; buttons(null); say("Opening the video.");
-  const bad = "This browser can't play that video.";
+  const bad = ["This browser can't play that video.", { cause: "Try an MP4 or MOV file." }];
   try {
     if (typeof src === "string") { const r = await fetch(src).catch(() => null); if (!r?.ok) throw new Error("The example didn't load."); src = await r.blob(); }   // whole file first: jumping around in it needs that
     if (ticket !== loading) return;
     video.src = current = URL.createObjectURL(src);
-    await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error(bad)); video.load(); });
-    if (!video.videoWidth) throw new Error(bad);
-    if (video.duration < 2) throw new Error("Film for at least five seconds.");
+    await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error(...bad)); video.load(); });
+    if (!video.videoWidth) throw new Error(...bad);
+    if (video.duration < 2) throw new Error("That video is too short.", { cause: "Film for at least five seconds." });
     begin(false);
-  } catch (e) { if (ticket === loading) problem(e.message); }
+  } catch (e) { if (ticket === loading) problem(e.message, e.cause); }
 }
 $("file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) open(f); };
 addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop"); });

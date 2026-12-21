@@ -34,6 +34,7 @@ h1 span { display: inline-block; }
 #title { font-size: clamp(38px, 5.4vw, 84px); max-width: 17ch; }
 #title:empty, #count:empty { display: none; }
 #count { margin-top: 14px; font-size: clamp(20px, 1.8vw, 26px); color: var(--gold); font-variant-numeric: tabular-nums; }
+[data-mode=error] #count { color: var(--ink); }
 #progress { display: block; width: min(100%, 560px); height: 4px; margin-top: 24px; appearance: none; border: 0; background: #f6efe233; color: var(--gold); }
 #progress::-webkit-progress-bar { background: #f6efe233; }
 #progress::-webkit-progress-value { background: var(--gold); }
@@ -84,6 +85,7 @@ noscript { display: block; padding: var(--edge); }
 }
 @media (max-width: 700px) {
   #words { padding-top: 110px; }
+  [data-mode=error] #title { font-size: clamp(34px, 9vw, 38px); }
   #start, #during, #after { column-gap: 22px; }
   #words button { font-size: 17px; white-space: nowrap; }
   #words .main { padding-inline: 18px; }
