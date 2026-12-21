@@ -136,10 +136,11 @@ async function garden() {
   view.set(new Float32Array(0), still ? 0 : DUST);
   for (const f of small ? ["garden-small.bin"] : ["garden-small.bin", "garden.bin"]) {
     try {
+      while (view?.real && view.loose && ticket === loading) await nap(100);   // fetch the sharper one only once the first has settled
+      if (ticket !== loading) return;
       const r = await fetch(f);
       if (!r.ok) throw 0;
       const d = shuffle(await unpack(r));
-      while (view?.real && view.loose && ticket === loading) await nap(100);   // swap in the sharper one only once the first has settled
       if (ticket !== loading) return;
       view?.set(d);
       stage.classList.add("ready");
