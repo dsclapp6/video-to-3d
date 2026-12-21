@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pycolmap
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
@@ -81,12 +81,13 @@ def blobs(canvas, splats, view, focal):
 
 
 def tag(img, text, x, y, right=False):
-    """A small label on top of a photo. x is its left edge, or its right edge."""
-    d = ImageDraw.Draw(img, "RGBA")
-    w = d.textlength(text, font(28))
-    x = x - w - 24 if right else x
-    d.rounded_rectangle((x, y, x + w + 24, y + 46), 8, (13, 17, 23, 205))
-    d.text((x + 12, y + 23), text, (255, 255, 255), font(28), anchor="lm")
+    """White text on a photo, with a soft shadow so it reads on light ground. x is its left edge, or its right edge."""
+    f = font(30, True)
+    x = x - ImageDraw.Draw(img).textlength(text, f) if right else x
+    shadow = Image.new("L", img.size)
+    ImageDraw.Draw(shadow).text((x, y + 23), text, 255, f, anchor="lm", stroke_width=4)
+    img.paste((0, 0, 0), mask=shadow.filter(ImageFilter.GaussianBlur(5)).point(lambda v: v * 0.75))
+    ImageDraw.Draw(img).text((x, y + 23), text, (255, 255, 255), f, anchor="lm")
 
 
 scenes = HERE / "scenes"
@@ -147,15 +148,15 @@ for theme, (paper, ink, mute, accent) in THEMES.items():
     for f in (0.33, 0.66):
         grow[np.abs(slant - W * f) < 3] = paper
     grow = Image.fromarray(grow)
-    tag(grow, "points", 16, H - 62)
+    tag(grow, "points", 20, H - 62)
     tag(grow, "blobs", W // 2 - 48, H - 62)
-    tag(grow, "scene", W - 16, H - 62, right=True)
+    tag(grow, "scene", W - 20, H - 62, right=True)
 
     pair = check.copy()
     pair[:, W // 2 - 3:W // 2 + 3] = paper
     pair = Image.fromarray(pair)
-    tag(pair, "real photo", 16, H - 62)
-    tag(pair, f"drawn, {results[161]['held_out'][HELD]['psnr']:.1f} dB", W - 16, H - 62, right=True)
+    tag(pair, "real photo", 20, H - 62)
+    tag(pair, f"drawn, {results[161]['held_out'][HELD]['psnr']:.1f} dB", W - 20, H - 62, right=True)
 
     panels = list(zip(("Pick sharp frames", "Find the camera", "Grow the scene", "Check it"), (photos, Image.fromarray(cloud), grow, pair)))
     for name, cols, width, gap, head, size in (("", 2, W, 40, 64, 34), ("-phone", 1, 720, 36, 56, 32)):
@@ -176,6 +177,6 @@ for name, cols, w in (("", 4, 440), ("-phone", 2, 360)):
     sheet = Image.new("RGBA", (cols * w + (cols - 1) * gap, 4 // cols * h + (4 // cols - 1) * gap))
     for k, n in enumerate((3, 6, 12, 24)):
         tile = Image.fromarray(load(scenes / f"garden/sparse_views/{n:03d}a/renders" / HELD, w, h))
-        tag(tile, f"{n} photos", 10, h - 56)
+        tag(tile, f"{n} photos", 14, h - 56)
         sheet.paste(tile, ((k % cols) * (w + gap), (k // cols) * (h + gap)))
     sheet.save(HERE / f"docs/how-many-photos{name}.webp", quality=84, method=6)
