@@ -5,6 +5,37 @@ import { fromTrainer } from "./view.js";
 
 const nap = ms => new Promise(r => setTimeout(r, ms));
 export const PER_SECOND = 15, MAX_SECONDS = 60, MAX_PHOTOS = 220;
+const LOST = "The camera got lost, so film a little slower.", STILL = "Step sideways while you film, so depth shows.";
+
+// a photo boiled down to 16 by 12 colors: [x, y, red, green, blue, ...], leaving out the parts without a picture
+function dab(pixels, w, h) {
+  const out = [];
+  for (let b = 0; b < 12; b++) for (let a = 0; a < 16; a++) {
+    const sum = [0, 0, 0]; let n = 0;
+    for (let y = Math.floor(b * h / 12); y < (b + 1) * h / 12; y += 4) for (let x = Math.floor(a * w / 16); x < (a + 1) * w / 16; x += 4) { const i = (y * w + x) * 4; if (pixels[i + 3]) { n++; for (let k = 0; k < 3; k++) sum[k] += pixels[i + k]; } }
+    if (n) out.push((a + .5) * w / 16, (b + .5) * h / 12, ...sum.map(v => v / n));
+  }
+  return out;
+}
+
+// A quick look at a few frames (RGBA, w by h). light: 0 to 255. moved: how much the picture changes from one frame
+// to the next, as a share of its own contrast.
+export function glance(frames, w, h) {
+  const middle = a => a.sort((x, y) => x - y)[a.length >> 1], gray = frames.map(d => Float32Array.from({ length: w * h / 4 }, (_, i) => (d[i * 16] + 2 * d[i * 16 + 1] + d[i * 16 + 2]) / 4));
+  const light = gray.map(g => g.reduce((a, b) => a + b, 0) / g.length), moved = [];
+  for (let n = 1; n < gray.length; n++) {
+    let change = 0, contrast = 0;
+    gray[n].forEach((v, i) => { contrast += Math.abs(v - light[n]); change += Math.abs(v - light[n] - gray[n - 1][i] + light[n - 1]); });
+    moved.push(change / (contrast || 1));
+  }
+  return { light: middle(light), moved: middle(moved) };
+}
+// what is wrong with a clip, in a few words, or nothing
+export function unsuited({ light, moved }, seconds) {
+  if (seconds < 4) return "This clip is too short, so film for 15 seconds or more.";
+  if (light < 22) return "This clip is too dark, so turn on some lights.";
+  if (moved < .15) return "The camera hardly moves, so walk around while you film.";
+}
 
 // a map point or a patch of photo as a round splat, for the view
 export function round(list) {
@@ -33,10 +64,22 @@ export class Scan {
       this.splats.view = this.splats.canvas(w, h, true);
       this.splats.lost.then(() => { if (!this.ended) this.fail("Your device ran out of memory, so try a shorter clip."); });
     }
+    const canvas = new OffscreenCanvas(w, h), ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const seek = t => new Promise((ok, no) => { video.onseeked = ok; video.onerror = () => no(new Error("The video could not be read to the end.")); video.currentTime = t; });
+    let end;
+    if (!this.live) {   // is it worth the wait?
+      this.on.state({ phase: "starting", tracking: "starting", photos: 0, progress: null });
+      if (!Number.isFinite(video.duration)) await seek(1e6);   // some recordings don't say how long they are until asked for the end
+      const length = Number.isFinite(video.duration) ? video.duration : video.currentTime, frames = [];
+      end = Math.min(length, MAX_SECONDS);
+      for (let i = 0; i < 12 && !this.ended; i++) { await seek(end * (i + .5) / 12); ctx.drawImage(video, 0, 0, w, h); frames.push(ctx.getImageData(0, 0, w, h).data); }
+      if (this.ended) return;
+      const wrong = unsuited(glance(frames, w, h), length);
+      if (wrong) return this.fail(wrong);
+    }
     this.worker = new Worker(new URL("track-worker.js", import.meta.url), { type: "module" });
     this.worker.onerror = e => this.fail("The scan stopped, so please try again.");
     this.worker.postMessage({ start: { w, h } });
-    const canvas = new OffscreenCanvas(w, h), ctx = canvas.getContext("2d", { willReadFrequently: true });
     let last = -1, waiting = false, answered = null;
     const grab = time => {
       ctx.drawImage(video, 0, 0, w, h);
@@ -74,15 +117,13 @@ export class Scan {
       return video.play();
     }
     // a file is stepped through, so no frame is lost on a slow device or in a hidden tab
-    const seek = t => new Promise((ok, no) => { video.onseeked = ok; video.onerror = () => no(new Error("The video could not be read to the end.")); video.currentTime = t; });
-    if (!Number.isFinite(video.duration)) await seek(1e6);   // some recordings don't say how long they are until asked for the end
-    const end = Math.min(Number.isFinite(video.duration) ? video.duration : video.currentTime, MAX_SECONDS);
     for (let t = 0; t < end && !this.closing && !this.ended; t += 1 / PER_SECOND) {
       await seek(t + .001);
       if (Math.abs(video.currentTime - t) > .5) throw new Error("This browser can't play that video.");
       if (waiting) await new Promise(ok => answered = ok);
       if (this.closing || this.ended) return;
       this.share = t / end;
+      if (this.share > .4 && !this.began) return this.fail(STILL);
       grab(t);
     }
     if (waiting) await new Promise(ok => answered = ok);
@@ -99,10 +140,9 @@ export class Scan {
     const result = await new Promise(done => { this.finished = done; this.worker.postMessage({ finish: true }); });
     this.worker.terminate();
     if (this.ended) return;
-    if (result.keys.length < 6) return this.fail(this.began
-      ? "The camera got lost, so film a little slower."
-      : "Step sideways while you film, so depth shows.");
+    if (result.keys.length < 6 || this.lost > .4 * this.frames) return this.fail(this.began ? LOST : STILL);
     this.poses = result.keys.map(k => k.T);
+    this.shots = result.keys.map(k => ({ T: k.T, lens: k.lens, small: dab(k.pixels, this.w, this.h) }));
     this.cloud = result.cloud;
     this.incoming = result.keys;
     this.phase = "polishing";

@@ -3,7 +3,7 @@
 
 const VERTEX = /* glsl */`#version 300 es
 precision highp float; precision highp int;
-uniform highp sampler2D spots; uniform mat4 view; uniform vec4 lens; uniform vec2 screen; uniform float reveal;
+uniform highp sampler2D spots; uniform mat4 view; uniform vec4 lens; uniform vec2 screen; uniform float reveal, calm;
 uniform vec4 cloud, arrive;   // the loose cloud's middle and size; dots in place, dots on the way, loose dots to show, seconds
 in vec2 corner; in uint which;
 out vec2 at; out vec4 tint;
@@ -51,11 +51,22 @@ void main() {
   tint = vec4(float(c & 255u), float((c >> 8) & 255u), float((c >> 16) & 255u), 0) / 255.;
   tint.rgb = mix(tint.rgb, vec3(1., .74, .34) * (.6 + .5 * chance(which).y), gold);
   tint.a = b.w * mix(1., clamp(4. / big, .08, 1.), gold) * clamp((reveal - length(a.xyz - vec3(0, 0, 1)) * .2) * 3., 0., 1.);
+  if (calm > 0.) tint.a *= (1. - smoothstep(.06, .16, small / screen.x)) * smoothstep(.04, .2, p.z);   // a blob right in front of the eye hides the rest
 }`;
 const FRAGMENT = /* glsl */`#version 300 es
 precision highp float;
 in vec2 at; in vec4 tint; out vec4 color;
 void main() { float d = dot(at, at); if (d > 9.) discard; float a = tint.a * exp(-.5 * d); color = vec4(tint.rgb * a, a); }`;
+// the blurred surroundings, behind everything: one big triangle
+const BEHIND = [/* glsl */`#version 300 es
+in vec2 corner; out vec2 at; void main() { at = corner * 2. + 1.; gl_Position = vec4(at, 0, 1); }`,
+/* glsl */`#version 300 es
+precision highp float; uniform sampler2D around; uniform mat4 view; uniform vec4 lens; uniform vec2 screen; uniform float share; in vec2 at; out vec4 color;
+void main() {
+  vec3 d = normalize(vec3(at.x * screen.x / 2., -at.y * screen.y / 2., lens.x)) * mat3(view);
+  vec2 uv = vec2(atan(d.x, d.z) / 6.28318531 + .5, acos(clamp(-d.y, -1., 1.)) / 3.14159265);
+  color = vec4(mix(vec3(.071, .059, .043), textureLod(around, uv, 0.).rgb, share), 1);
+}`];
 const LINES = [/* glsl */`#version 300 es
 uniform mat4 view; uniform vec4 lens; uniform vec2 screen; in vec3 place; uniform float dot_;
 void main() { vec4 p = view * vec4(place, 1); gl_PointSize = dot_; gl_Position = vec4((lens.x * p.x + lens.y * p.z) / screen.x * 2. - p.z, p.z - (lens.x * p.y + lens.z * p.z) / screen.y * 2., 0, p.z); }`,
@@ -66,9 +77,10 @@ export class View {
   constructor(canvas) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("This browser cannot show 3D graphics (WebGL 2 is missing or turned off).");
-    Object.assign(this, { canvas, gl, count: 0, shown: 0, scale: 1, reveal: 99, path: null, real: 0, settled: 0, band: 1, crowd: 30000, cloud: [0, 0, 1, 1], time: 0 });
+    Object.assign(this, { canvas, gl, count: 0, shown: 0, scale: 1, reveal: 99, path: null, real: 0, settled: 0, band: 1, crowd: 30000, cloud: [0, 0, 1, 1], time: 0, around: 0 });
     this.program = this.build(VERTEX, FRAGMENT, ["corner", "which"]);
     this.lines = this.build(...LINES, ["place"]);
+    this.behind = this.build(...BEHIND, ["corner"]);
     this.shape = gl.createVertexArray();
     gl.bindVertexArray(this.shape);
     this.fill(gl.ARRAY_BUFFER, gl.createBuffer(), Float32Array.of(-1, -1, 1, -1, -1, 1, 1, 1));
@@ -82,6 +94,7 @@ export class View {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.trackData);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     this.texture = gl.createTexture();
+    this.sky = gl.createTexture();
     this.worker = new Worker(new URL("sort-worker.js", import.meta.url));
     this.worker.onmessage = ({ data }) => {
       this.busy = false;
@@ -119,6 +132,15 @@ export class View {
     this.worker.postMessage({ places }, [places.buffer]);
     this.dirty = true;
   }
+  // what to show behind the splats: a 48 by 24 map from surroundings(), or nothing
+  surround(map) {
+    const gl = this.gl;
+    this.around = 0; this.aim = map ? 1 : 0; this.dirty = true;
+    if (!map) return;
+    gl.bindTexture(gl.TEXTURE_2D, this.sky);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 48, 24, 0, gl.RGBA, gl.UNSIGNED_BYTE, map);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  }
   get full() { return this.real ? this.real + this.band : 0; }   // `settled` when every dot is in place
   get loose() { return this.count > this.real || this.settled < this.full; }
   setPath(places) { this.path = places?.length ? places.length / 3 : 0; if (this.path) this.fill(this.gl.ARRAY_BUFFER, this.trackData, Float32Array.from(places), this.gl.DYNAMIC_DRAW); this.dirty = true; }
@@ -137,9 +159,20 @@ export class View {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const M = [T[0], T[3], T[6], 0, T[1], T[4], T[7], 0, T[2], T[5], T[8], 0, T[9], T[10], T[11], 1];
     const ready = ({ p, at }) => { gl.useProgram(p); gl.uniformMatrix4fv(at.view, false, M); gl.uniform4f(at.lens, zoom * h, w / 2, h / 2, 0); gl.uniform2f(at.screen, w, h); return at; };
+    if (this.aim) {   // fades in over about half a second
+      this.around = Math.min(1, this.around + .035);
+      const at = ready(this.behind);
+      gl.uniform1i(at.around, 0); gl.uniform1f(at.share, this.around);
+      gl.bindTexture(gl.TEXTURE_2D, this.sky);
+      gl.bindVertexArray(this.shape);
+      gl.disable(gl.BLEND);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND);
+    }
     if (this.shown) {
       const at = ready(this.program);
       gl.uniform1i(at.spots, 0); gl.uniform1f(at.reveal, this.reveal);
+      gl.uniform1f(at.calm, this.aim ?? 0);
       gl.uniform4f(at.cloud, ...this.cloud); gl.uniform4f(at.arrive, this.settled, this.band, this.crowd, this.time);
       gl.bindTexture(gl.TEXTURE_2D, this.texture);
       gl.bindVertexArray(this.shape);
@@ -153,7 +186,7 @@ export class View {
       gl.uniform1f(at.dot_, Math.max(6, h / 90));
       gl.drawArrays(gl.POINTS, this.path - 1, 1);
     }
-    this.dirty = false;
+    this.dirty = this.around < this.aim;
   }
 }
 

@@ -1,4 +1,4 @@
-import { add, center, cross, dot, filmed, give, level, solve, toCamera, unit } from "./geometry.js";
+import { add, backing, center, cross, dot, fade, filmed, give, level, solve, surroundings, toCamera, unit } from "./geometry.js";
 import { View, shuffle, unpack } from "./view.js";
 import { MAX_SECONDS, Scan, ply } from "./scan.js";
 
@@ -14,7 +14,7 @@ const nap = ms => new Promise(ok => setTimeout(ok, ms)), DUST = 30000;
 
 // ---- walking around ----
 // The camera circles `target`. Controls move `goal`, and `now` eases after it.
-let up = [0, -1, 0], zoom = 1.15, sway = null, following = null;
+let up = [0, -1, 0], zoom = 1.15, seen = zoom, sway = null, following = null, tight = 1, ticks = 0;
 let now = { target: [0, 0, 1], yaw: 0, pitch: .3, dist: 1 }, goal = structuredClone(now);
 
 function basis() { const e = unit(cross(up, Math.abs(up[0]) < .9 ? [1, 0, 0] : [0, 0, 1])); return [e, cross(e, up)]; }
@@ -37,19 +37,40 @@ const hands = () => {
 };
 // A scan only looks right near where it was filmed. Steps away from there shrink, and letting go eases back.
 let near = null, wheeled = 0;
-const eyeOf = c => add(c.target, axes(c)[2], -c.dist), stray = () => near(eyeOf(goal), axes(goal)[2]);
+const eyeOf = c => add(c.target, axes(c)[2], -c.dist);
+// `near` is what the scan can show: { shots, w, h, path, backing, fit, good }
+function focal(w, h) {   // fill the screen with what the photos saw, no wider
+  const { shots, fit } = near, [W, H] = turned % 2 ? [near.h, near.w] : [near.w, near.h];
+  return shots[0].lens.f * Math.max(w / W, h / H) * fit;
+}
+function missing(c, tight = 1) { const w = canvas.clientWidth, h = canvas.clientHeight, f = focal(w, h) * tight; return near.backing(pose(c), w / 2 / f, h / 2 / f); }
+// Away from the start the view zooms in a little, just enough to keep what nobody filmed off the screen. Only where that
+// no longer helps does moving get harder.
+const TIGHT = [1, 1.08, 1.17, 1.26, 1.36, 1.47, 1.6], most = TIGHT.at(-1);
+const snug = () => TIGHT.find(z => missing(goal, z) <= .025) ?? most;
+const stray = () => Math.max(near.path(eyeOf(goal)), missing(goal, most) / .045);
 function walk(size, step) {   // small steps, so a fast drag meets the same resistance as a slow one
-  const n = near ? Math.ceil(Math.abs(size) / .02) : 1;
+  const n = near ? Math.max(1, Math.ceil(Math.abs(size) / .03)) : 1;
+  let far = near ? stray() : 0;
   for (let i = 0; i < n; i++) {
-    const was = goal, { far } = near ? stray() : { far: 0 };
+    const was = goal;
     goal = { ...was }; step(1 / n);
-    if (far > 1 && stray().far > far) { goal = { ...was }; step(give(far) / n); }
+    if (!near) continue;
+    let next = stray();
+    if (next > 1 && next > far) {
+      const k = give(Math.max(far, 1));
+      goal = { ...was }; if (k) step(k / n);
+      next = stray();
+      if (next > 1.6 && next > far) { goal = was; return; }
+    }
+    far = next;
   }
 }
 function settle(dt) {
-  if (!near || sway || fingers.size || held.size || performance.now() - wheeled < 250) return;
-  const s = stray(), k = 1 - Math.exp(-dt * 4), eye = eyeOf(goal);
-  if (s.far > 1) aim(add(eye, add(s.eye, eye, -1), k), add(goal.target, add(add(s.eye, s.ahead, goal.dist), goal.target, -1), k));
+  if (!near || sway || fingers.size || held.size || performance.now() - wheeled < 250 || stray() <= 1) return;
+  const k = 1 - Math.exp(-dt * 4), eye = eyeOf(goal), [, , z] = axes(goal);   // back to the closest view that looks right
+  const to = near.good.reduce((a, g) => { const d = Math.hypot(...add(g.eye, eye, -1)) + 1 - dot(g.ahead, z); return d < a.d ? { d, g } : a; }, { d: Infinity }).g;
+  aim(add(eye, add(to.eye, eye, -1), k), add(goal.target, add(add(to.eye, to.ahead, goal.dist), goal.target, -1), k));
 }
 function turn(dx, dy) {
   hands();
@@ -119,7 +140,10 @@ function frame(t) {
   now.target = now.target.map((v, i) => { const d = goal.target[i] - v; far += Math.abs(d); return v + d * k; });
   const w = Math.round(canvas.clientWidth * quality), h = Math.round(canvas.clientHeight * quality);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.dirty = true; }
-  if (far > 1e-5 || view.dirty) view.draw(pose(now), zoom * Math.min(1, Math.max(.62, w / h)));
+  if (near && ++ticks % 6 === 0) tight = snug();
+  const lens = near ? focal(w, h) / h * tight : zoom * Math.min(1, Math.max(.62, w / h));
+  seen += (lens - seen) * (near && !still ? k / 3 : 1); far += Math.abs(lens - seen);
+  if (far > 1e-5 || view.dirty) view.draw(pose(now), seen);
   // too slow for a full second: draw fewer pixels (not while a scan is using the graphics chip)
   slow = dt > .045 && !scan ? slow + dt : Math.max(0, slow - dt);
   if (slow > 1 && quality > .6) { quality *= .75; slow = 0; }
@@ -161,7 +185,7 @@ async function garden() {
   following = null;
   arriving = { load: true, share: 0 };
   Object.assign(view, { settled: 0, band: 80000, crowd: DUST });
-  view.setPath(null);
+  view.setPath(null); view.surround(null);
   view.set(new Float32Array(0), still ? 0 : DUST);
   for (const f of small ? ["garden-small.bin"] : ["garden-small.bin", "garden.bin"]) {
     try {
@@ -204,7 +228,7 @@ async function begin(live) {
   sway = null; following = true; up = [0, -1, 0]; turned = 0; zoom = 1.15;
   goal = { target: [0, 0, 1], yaw: 0, pitch: 0, dist: 1.3 };
   arriving = null;
-  if (view) { Object.assign(view, { settled: 0, band: 12000, crowd: Infinity }); view.set(new Float32Array(0), DUST); view.setPath(null); }
+  if (view) { Object.assign(view, { settled: 0, band: 12000, crowd: Infinity }); view.set(new Float32Array(0), DUST); view.setPath(null); view.surround(null); }
   buttons("during");
   $("stop").hidden = false;
   lock = await navigator.wakeLock?.request("screen").catch(() => null);
@@ -224,14 +248,37 @@ function follow(T, poses) {
   aim(add(add(eye, ahead, -.35), up, .12), add(eye, ahead, 1));
 }
 let track = [], turned = 0;
-function home(poses) {   // stand where the middle of the path was, and face what the camera circled
-  const eyes = poses.map(center), mid = [0, 1, 2].map(k => eyes.reduce((s, e) => s + e[k], 0) / eyes.length);
-  const far = eyes.map(e => Math.hypot(...add(e, mid, -1))), i = far.indexOf(Math.min(...far)), T = poses[i];
+function home() {   // start at the filmed view with the least missing, near the middle of the path, facing what the camera circled
+  const eyes = track.map(center), mid = [0, 1, 2].map(k => eyes.reduce((s, e) => s + e[k], 0) / eyes.length);
+  const far = eyes.map(e => Math.hypot(...add(e, mid, -1))), wide = Math.max(...far) || 1;
   const A = new Float64Array(9), b = new Float64Array(3), p = [0, 0, 0];   // the spot nearest to every line of sight
-  poses.forEach((P, n) => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const v = (r === c) - P[6 + r] * P[6 + c]; A[r * 3 + c] += v; b[r] += v * eyes[n][c]; } });
-  const found = solve(A, b, 3) && toCamera(T, b, p) && p[2] > .3 && p[2] < 3 && Math.hypot(p[0], p[1]) < p[2];
-  const target = found ? [...b] : add(eyes[i], [T[6], T[7], T[8]]);
-  aim(add(eyes[i], unit(add(target, eyes[i], -1)), -.2), target);
+  track.forEach((P, n) => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const v = (r === c) - P[6 + r] * P[6 + c]; A[r * 3 + c] += v; b[r] += v * eyes[n][c]; } });
+  const found = solve(A, b, 3);
+  let best = { cost: Infinity };
+  near.fit = 1.04; near.good = [];
+  const every = Math.ceil(track.length / 40);
+  track.forEach((T, i) => {
+    if (i % every) return;
+    const ahead = [T[6], T[7], T[8]], ways = [ahead];
+    if (found) { toCamera(T, b, p); if (p[2] > .3 && p[2] < 3 && Math.hypot(p[0], p[1]) < p[2] * .7) ways.push(add([...b], eyes[i], -1)); }
+    ways.forEach((d, way) => {
+      aim(eyes[i], add(eyes[i], d));
+      const gap = missing(goal), cost = gap + .15 * far[i] / wide - .02 * way;
+      if (gap < .05) near.good.push({ eye: eyes[i], ahead: unit(d) });
+      if (cost < best.cost) best = { cost, eye: eyes[i], to: goal.target, gap };
+    });
+  });
+  aim(best.eye, best.to);
+  if (!near.good.length) near.good.push({ eye: best.eye, ahead: axes(goal)[2] });
+  for (const fit of [.7, .76, .82, .88, .94, 1]) { near.fit = fit; if (missing(goal) <= Math.max(.02, best.gap)) break; near.fit = 1.04; }
+}
+function swing() {   // look around a little, as far as the footage allows
+  const { yaw } = goal;
+  for (const arc of [.25, .18, .12, .08, .05]) {
+    const ok = [-arc, arc].every(a => { goal.yaw = yaw + a; return stray() <= 1; });
+    goal.yaw = yaw;
+    if (ok || arc === .05) return { ...goal, t: 0, arc };
+  }
 }
 function dots(d, w, h) {
   const c = $("dots"), g = c.getContext("2d");
@@ -269,14 +316,22 @@ function finished(s) {
   stage.dataset.mode = "scene";
   $("progress").hidden = true;
   buttons("after");
+  const { shots, w, h } = scan;
+  track = scan.poses;   // the final path, even if the visitor has already taken over the view
+  if (shots && data) {
+    data = fade(data, shots, w, h);
+    near = { shots, w, h, path: filmed(track), backing: backing(shots, w, h, data), fit: 1.04, good: [] };
+  }
   view?.set(data);
+  view?.surround(near && surroundings(shots));
   say(!s.trained ? "This browser can only sketch the scene." : s.lost > .1 ? `The camera got lost for ${Math.round(s.lost * 100)}% of the video.` : "Step inside.",
     touch ? "Drag to look around. Pinch to move closer." : "Drag to look around. Scroll to move closer.", true);
   canvas.focus({ preventScroll: true });
-  track = scan.poses;   // the final path, even if the visitor has already taken over the view
-  if (following) { following = null; up = level(track); home(track); sway = still ? null : { ...goal, t: 0, arc: .25 }; }
-  const keep = data;
-  scan = null; leave(); data = keep; near = filmed(track);
+  if (following) { up = level(track); home(); sway = still ? null : swing(); }
+  else { const mine = goal; home(); goal = mine; }   // still work out what looks right
+  following = null;
+  const keep = [data, near];
+  scan = null; leave(); [data, near] = keep;
 }
 function problem(message, advice) { leave(); arriving = null; view?.setPath(null); stage.dataset.mode = "error"; buttons("start"); say(message, advice); }
 
@@ -317,7 +372,7 @@ $("stop").onclick = () => scan?.stop();
 $("cancel").onclick = garden;
 $("pick").onclick = () => $("file").click();
 $("example").onclick = () => { stage.scrollIntoView({ behavior: still ? "auto" : "smooth" }); canvas.focus({ preventScroll: true }); open("example.mp4"); };
-$("roll").onclick = () => { turned = (turned + 1) % 4; up = level(track, turned); sway = null; home(track); jump(); };
+$("roll").onclick = () => { turned = (turned + 1) % 4; up = level(track, turned); sway = null; home(); jump(); };
 $("again").onclick = garden;
 $("save").onclick = () => { const a = document.createElement("a"), url = URL.createObjectURL(ply(data)); a.href = url; a.download = "scan.ply"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 9999); };
 document.addEventListener("visibilitychange", () => { if (document.hidden && scan?.live && scan.phase !== "polishing") scan.stop(); });

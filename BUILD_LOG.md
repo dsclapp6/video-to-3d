@@ -119,6 +119,24 @@ Testing the new page turned up two faults. The message for browsers without 3D g
 
 A finished scan looked good until you touched it. A normal sideways drag swung the view far past anywhere the phone had been, where the computer had only guessed, and the plant turned to mush. So the page now knows where the phone was. Near the filmed path you move freely. Further out each drag does less, until it stops, and when you let go the view eases back. The limit comes from the scan itself: about a quarter of the width of the walk, and about 14 degrees of turn. I picked those by looking at rows of pictures from four scans, taken further and further out.
 
+### Black edges
+
+The limit on dragging had a blind spot. It measured how far you were from the filmed path, but never whether the footage filled your screen. A phone films a 4:3 picture and a laptop window is much wider, so even the first view showed black gaps and smears at the sides.
+
+I colored every pixel by whether at least three photos had shown that spot from nearly the same direction. On the office kitchen clip, more than half of the outer edge failed at the first view, and most of it did after an ordinary drag.
+
+Now the first view is as wide as the footage allows and no wider. When you move, the view zooms in just enough to keep unfilmed parts off the screen, and moving gets harder only when that stops helping. Blobs that few photos saw are faded out. Any gap left shows a blurred wash of the scene's own colors instead of black.
+
+My first version of this was too strict: the edges were clean, but you could hardly move. The small zoom is what fixed that.
+
+A tall clip on a wide screen now looks zoomed in, because a tall strip is all there is to fill it.
+
+I also tried fixing the training itself. Phones brighten and darken as they move, so I gave each photo its own brightness correction. On four clips, with every eighth frame hidden from training, the hidden frames scored between 0.1 dB worse and 0.4 dB better. That is no real change, so I took it out.
+
+The page now checks a clip before the long wait. A clip under 4 seconds, a very dark one, or one where the camera hardly moves gets a one-line reason within a second. A clip where the camera never starts moving sideways stops at 40%.
+
+My first version also stopped any clip that had lost the camera for 40% of the way in. A desk video I had not used for tuning was turned away by that, even though the old code went on to finish it with only 20% lost. That check now waits until the end.
+
 ### Pretending to scan my own room
 
 Before calling it finished, I followed the steps from the start, as someone with a new video would. The website used only the first minute of a longer video and never said so, while the filming guide asked for more. While filming, nothing told you when you had enough. And the README showed a command, but not how to get the video from the phone to it. The page now says when only the first minute is used, and points to **Finish now** once it has 40 views. The README has the steps in order.

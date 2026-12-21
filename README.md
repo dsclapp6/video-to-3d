@@ -85,6 +85,8 @@ The [website](https://splat.darioushclapp.com) does a lighter version of this wi
 - It works at 640 pixels wide, with about 56,000 to 140,000 splats and one color per splat from every side. The Mac program keeps more detail and lets shine change as you move.
 - It finishes about a minute after you pick a video, and it is less sharp. On the garden it scores 27.7 dB where the Mac program scores 29.3.
 - It uses only the first minute of a video, so go around once.
+- It keeps you near where the camera went. Move away and the view first zooms in a little, then stops, because past that point there is nothing real to show.
+- It turns down a clip that is too short, too dark or filmed standing still, and stops early if it loses the camera for much of the clip.
 - It follows the camera forward in time. If it loses track in a fast, shaky video, that part is left out.
 
 A finished scan is gone when you close the page. **Download** saves it as a `.ply` file, which most splat viewers can open.

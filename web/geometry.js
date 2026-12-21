@@ -32,17 +32,90 @@ export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * 
 // where the camera stood
 export const center = T => [0, 1, 2].map(c => -(T[c] * T[9] + T[3 + c] * T[10] + T[6 + c] * T[11]));
 
-// How far is a view from what was filmed? Up to 1 it still looks right. That allows a quarter of the filmed path's width
-// (a unit is the usual distance to the scene), and .25 radians of turn, away from the closest filmed photo.
+// How far is the eye from the filmed path? 1 is a quarter of the path's width, or .12 on a long walk (a unit is the usual
+// distance to the scene).
 export function filmed(poses) {
-  const eyes = poses.map(center), reach = Math.max(.05, Math.min(.3, .25 * Math.max(...eyes.flatMap(a => eyes.map(b => Math.hypot(...add(a, b, -1)))))));
-  return (eye, ahead) => {
-    let far = Infinity, i = 0;
-    poses.forEach((P, n) => { const f = Math.hypot(Math.hypot(...add(eye, eyes[n], -1)) / reach, Math.acos(Math.min(1, P[6] * ahead[0] + P[7] * ahead[1] + P[8] * ahead[2])) / .25); if (f < far) { far = f; i = n; } });
-    return { far, eye: eyes[i], ahead: poses[i].slice(6, 9) };
+  const eyes = poses.map(center), reach = Math.max(.05, Math.min(.12, .25 * Math.max(...eyes.flatMap(a => eyes.map(b => Math.hypot(...add(a, b, -1)))))));
+  return eye => Math.min(...eyes.map(e => Math.hypot(...add(eye, e, -1)))) / reach;
+}
+const COLS = 14, ROWS = 10, clamp = v => Math.max(0, Math.min(1, v));
+// How much of a view the footage can't back up, from 0 to 1. A spot counts as backed up when two or more photos show it
+// from nearly the same direction, and not from much farther away. shots: [{ T, lens }], w by h pixels each. data: the splats, as for View.set.
+export function backing(shots, w, h, data) {
+  const some = shots.filter((_, i) => i % Math.ceil(shots.length / 40) === 0), eyes = some.map(s => center(s.T)), spots = [], n = data.length / 12, step = Math.max(1, Math.floor(n / 4000));
+  for (let i = 0; i < n; i += step) if (data[i * 12 + 7] > .25) spots.push(data[i * 12], data[i * 12 + 1], data[i * 12 + 2]);
+  const depth = new Float64Array(COLS * ROWS), p = new Float64Array(3);
+  return (T, right, down) => {   // right, down: how far the view reaches to the side and down, one unit ahead
+    depth.fill(Infinity);
+    for (let i = 0; i < spots.length; i += 3) {   // the nearest thing in each part of the view
+      toCamera(T, [spots[i], spots[i + 1], spots[i + 2]], p);
+      const x = Math.floor((p[0] / p[2] / right + 1) / 2 * COLS), y = Math.floor((p[1] / p[2] / down + 1) / 2 * ROWS);
+      if (p[2] > .1 && x >= 0 && y >= 0 && x < COLS && y < ROWS) depth[y * COLS + x] = Math.min(depth[y * COLS + x], p[2]);
+    }
+    const known = depth.filter(Number.isFinite).sort(), usual = known.length ? known[known.length >> 1] : 1, eye = center(T);
+    let bad = 0;
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const z = Number.isFinite(depth[y * COLS + x]) ? depth[y * COLS + x] : usual, a = ((x + .5) / COLS * 2 - 1) * right * z, b = ((y + .5) / ROWS * 2 - 1) * down * z;
+      const X = [0, 1, 2].map(k => eye[k] + T[k] * a + T[3 + k] * b + T[6 + k] * z), far = Math.hypot(...add(X, eye, -1));
+      let seen = 0;
+      for (let i = 0; i < some.length && seen < 2; i++) {
+        const { T: P, lens } = some[i];
+        toCamera(P, X, p);
+        if (p[2] < .05) continue;
+        const u = p[0] / p[2] * lens.f + lens.cx, v = p[1] / p[2] * lens.f + lens.cy, inside = clamp(Math.min(u, v, w - u, h - v) / (.03 * w) + .5);
+        if (!inside) continue;
+        const d = add(X, eyes[i], -1), away = Math.hypot(...d), turn = Math.acos(Math.min(1, dot(d, add(X, eye, -1)) / away / far));
+        seen += inside * clamp((.33 - turn) / .15) * clamp((far / away - .25) / .15);
+      }
+      bad += 1 - Math.min(1, seen / 2);
+    }
+    return bad / COLS / ROWS;
   };
 }
-// how much of a step is left at that distance: all of it up to 1, none at 1.6
+// Fade the blobs hardly any photo saw, and drop those that disappear: the ones hanging in front of the camera and the huge smears.
+export function fade(data, shots, w, h) {
+  const out = data.slice(), some = shots.filter((_, i) => i % Math.ceil(shots.length / 80) === 0), rare = Math.max(2, Math.min(4, some.length / 12)), p = new Float64Array(3);
+  let kept = 0;
+  for (let o = 0; o < out.length; o += 12) {
+    let seen = 0, near = Infinity;
+    const X = [out[o], out[o + 1], out[o + 2]], big = Math.max(out[o + 4], out[o + 5], out[o + 6]);
+    for (const { T, lens } of some) {
+      toCamera(T, X, p);
+      near = Math.min(near, Math.hypot(...p));
+      if (p[2] < .05) continue;
+      const u = p[0] / p[2] * lens.f + lens.cx, v = p[1] / p[2] * lens.f + lens.cy;
+      if (u > 0 && v > 0 && u < w && v < h) seen++;
+    }
+    out[o + 7] *= clamp(seen / rare) * clamp((near - .06) / .06) * clamp(2 - big / near / .2);
+    if (out[o + 7] >= .02) { out.copyWithin(kept, o, o + 12); kept += 12; }
+  }
+  return out.slice(0, kept);
+}
+// The colors of the photos by direction, blurred until nothing is recognizable: what to show where nobody filmed.
+// Returns a W by H map (RGBA) of all directions, left to right around the first photo's up, top to bottom.
+export function surroundings(shots, W = 48, H = 24) {
+  let map = new Float64Array(W * H * 4);
+  for (const { T, lens, small } of shots) for (let i = 0; i < small.length; i += 5) {
+    const x = (small[i] - lens.cx) / lens.f, y = (small[i + 1] - lens.cy) / lens.f, d = unit([0, 1, 2].map(k => T[k] * x + T[3 + k] * y + T[6 + k]));
+    const o = (Math.min(H - 1, Math.floor(Math.acos(-d[1]) / Math.PI * H)) * W + (Math.floor((Math.atan2(d[0], d[2]) / Math.PI / 2 + .5) * W) % W)) * 4;
+    for (let k = 0; k < 3; k++) map[o + k] += small[i + 2 + k];
+    map[o + 3]++;
+  }
+  for (let i = 0; i < W * H; i++) { const n = map[i * 4 + 3]; if (n) for (let k = 0; k < 4; k++) map[i * 4 + k] /= n; }
+  for (let round = 0; round < 60; round++) {   // spread outward and smooth; what was filmed keeps most of its color
+    const next = new Float64Array(map.length);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const [a, b, m] of [[0, 0, 2], [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1]]) {
+      const o = (y * W + x) * 4, i = (Math.max(0, Math.min(H - 1, y + b)) * W + (x + a + W) % W) * 4, wide = m * (map[i + 3] || 0);
+      for (let k = 0; k < 3; k++) next[o + k] += map[i + k] * wide;
+      next[o + 3] += wide;
+    }
+    for (let i = 0; i < next.length; i += 4) if (next[i + 3]) { for (let k = 0; k < 3; k++) next[i + k] /= next[i + 3]; next[i + 3] = Math.min(1, next[i + 3]); }
+    if (round >= 6 && map.every((v, i) => i % 4 !== 3 || v)) { map = next; break; }
+    map = next;
+  }
+  return Uint8Array.from(map, (v, i) => i % 4 === 3 ? 255 : Math.round(v));
+}
+// Up to 1 a move is free. Past that it shrinks, to nothing at 1.6.
 export const give = far => Math.max(0, Math.min(1, (1.6 - far) / .6));
 
 // a small motion (turn wx wy wz, shift vx vy vz) applied on the camera side

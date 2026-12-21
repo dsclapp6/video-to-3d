@@ -1,8 +1,9 @@
 // Fast checks of the camera math in the website and the viewer against made-up scenes with known answers: node check-web.mjs
 import assert from "node:assert/strict";
-import { bundle, center, filmed, findPose, give, identity, level, nudge, project } from "./web/geometry.js";
+import { backing, bundle, center, fade, filmed, findPose, give, identity, level, nudge, project, surroundings } from "./web/geometry.js";
 import { pyramid, slide } from "./web/tracker.js";
 import { shuffle } from "./web/view.js";
+import { glance, unsuited } from "./web/scan.js";
 
 let s = 1;
 const random = () => (s = (s * 16807) % 2147483647) / 2147483647 - .5;
@@ -51,18 +52,38 @@ for (const [turned, quarters] of [[0, 0], [1, 3]]) {
   const error = Math.acos(-level(held(turned), quarters)[1]) * 180 / Math.PI;
   assert(error < 3, `"up" is off by ${error.toFixed(1)} degrees`);
 }
-// the limit on looking around follows the filmed path: fine on it, stopped well outside it, and the same whatever way is up
-for (const turned of [0, 1]) {
-  const path = held(turned).map((P, i) => [...P.slice(0, 9), -i * .1, 0, 0]), near = filmed(path), P = path[4], ahead = P.slice(6), back = d => center(P).map((v, k) => v - ahead[k] * d);
-  assert(near(center(P), ahead.slice(0, 3)).far < 1e-3);
-  assert(near(back(.1), ahead.slice(0, 3)).far < 1 && give(near(back(.1), ahead.slice(0, 3)).far) === 1);
-  assert(give(near(back(.6), ahead.slice(0, 3)).far) === 0, "zooming far out must stop");
-  assert(give(near(center(P), ahead.slice(0, 3).map(v => -v)).far) === 0, "looking away must stop");
+// the limit on looking around: filmed views pass, and stepping back, looking away and widening the view all count against it
+{
+  const lens = { f: 500, cx: 319.5, cy: 239.5 }, shots = Array.from({ length: 12 }, (_, i) => ({ T: [1, 0, 0, 0, 1, 0, 0, 0, 1, -i * .04, 0, 0], lens })), P = shots[6].T;
+  const wall = new Float32Array(3000 * 12);   // a flat wall two units ahead, wider than what was filmed
+  for (let i = 0; i < 3000; i++) wall.set([(i % 60 - 30) / 8 + .22, (Math.floor(i / 60) - 25) / 8, 2, 0, .02, .02, .02, 1], i * 12);
+  const gap = backing(shots, 640, 480, wall), away = [-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0], near = filmed(shots.map(s => s.T));
+  assert(gap(P, .5, .38) < .02, "a filmed view is backed up");
+  assert(gap(P, 1.2, .38) > .3, "a view wider than the photos is not");
+  assert(gap([...P.slice(0, 11), 1.5], .5, .38) > .3, "nor is one from far behind");
+  assert(gap(away, .5, .38) > .99, "nor is looking away");
+  assert(near(center(P)) < 1e-9 && give(near([.22, 0, -.05])) === 1 && give(near([.22, 0, -1])) === 0);
+  // blobs no photo saw disappear, as do ones right in front of the camera; the wall stays
+  const odd = wall.slice(0, 36); odd.set([.22, 0, 2], 0); odd.set([0, 0, -3], 12); odd.set([.24, 0, .03], 24);
+  const kept = fade(odd, shots, 640, 480);
+  assert(kept.length === 12 && kept[2] === 2 && kept[7] === 1);
+  // the surroundings keep the color of what was filmed and fill the rest without holes
+  const map = surroundings(shots.map(s => ({ ...s, small: [320, 240, 200, 100, 50] })));
+  assert(map.length === 48 * 24 * 4 && map.every((v, i) => v === [200, 100, 50, 255][i % 4]));
 }
 // mixing up the dots keeps every one of them, bit for bit
 for (const n of [1, 2, 1000, 1001]) {
   const bits = Uint32Array.from({ length: n * 12 }, (_, i) => i % 12 === 3 ? 0xffc00000 + (i / 12 | 0) : i), mixed = new Uint32Array(shuffle(new Float32Array(bits.buffer)).buffer);
   const row = (a, i) => a.slice(i * 12, i * 12 + 12).join(), rows = a => Array.from({ length: n }, (_, i) => row(a, i)).sort().join("|");
   assert.equal(rows(mixed), rows(bits));
+}
+// the look at a clip before the wait: a moving, lit clip passes; dark, still and short ones are named
+{
+  const shot = (shift, light = 1) => Uint8ClampedArray.from({ length: 64 * 48 * 4 }, (_, i) => { const n = i >> 2, x = n % 64 + shift, y = n >> 6; return i % 4 === 3 ? 255 : light * (128 + 90 * Math.sin(x * .3) * Math.cos(y * .25)); });
+  const clip = (step, light) => glance(Array.from({ length: 6 }, (_, i) => shot(i * step, light)), 64, 48);
+  assert.equal(unsuited(clip(6), 15), undefined);
+  assert.match(unsuited(clip(6, .1), 15), /dark/);
+  assert.match(unsuited(clip(.05), 15), /hardly moves/);
+  assert.match(unsuited(clip(6), 2), /short/);
 }
 console.log("all checks passed");
