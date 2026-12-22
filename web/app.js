@@ -2,7 +2,7 @@ import { makePlayer } from "./player.js";
 import { View, unpack } from "./view.js";
 import { add, cameraOf, cross, dot, drag, filmedAt, mix, nearest, poseOf, unit } from "./camera.js";
 
-const SCENES = [["lounge", "Lounge", "441 photos from one walk"], ["trolley", "Tea trolley", "filmed by phone"], ["stage", "Concert stage", "filmed by drone"], ["pots", "Teapots", "filmed by phone"]];
+const SCENES = [["trolley", "Tea trolley", "filmed by phone"], ["pots", "Teapots", "filmed by phone"], ["stage", "Concert stage", "filmed by drone"], ["lounge", "Lounge", "441 photos from one walk"]];
 const $ = id => document.getElementById(id), canvas = $("view"), over = $("over"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ACCENT = [.1, .55, 1];
 
