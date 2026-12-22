@@ -2,66 +2,98 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Film it. Step inside.</title>
-<meta name="description" content="Your video becomes a 3D place you can explore, built in your browser.">
-<meta name="theme-color" content="#120f0b">
-<link rel="canonical" href="https://splat.darioushclapp.com/">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preload" href="young-serif.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="atkinson.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video to 3D: ordinary video turned into a 3D scene</title>
+<meta name="description" content="Turns an ordinary video of a place into a 3D scene that you can move around in. Four finished scenes to try.">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="site.css">
 <script type="module" src="app.js"></script>
-<script type="module" src="how.js"></script>
 </head>
 <body>
-<main>
-  <section id="stage" data-mode="idle" aria-label="3D scene">
-    <canvas id="view" tabindex="0" role="application" aria-label="3D scene. Drag to turn it, pinch or scroll to move closer, arrow keys to turn, W A S D to move."></canvas>
-    <img id="poster" src="garden.webp" alt="" width="1200" height="829" loading="lazy">
-    <div id="camera" hidden>
-      <video id="video" playsinline muted></video>
-      <canvas id="dots" aria-hidden="true"></canvas>
-    </div>
-
-    <div id="words">
-      <div id="hello">
-        <h1>Film it. <span>Step inside.</span></h1>
-        <p>Your video becomes a place you can explore.</p>
-      </div>
-      <p id="title" role="status"></p>
-      <p id="count"></p>
-      <progress id="progress" max="1" aria-label="Progress" hidden></progress>
-      <div id="during" hidden>
-        <button id="stop" class="main">Finish now</button>
-        <button id="cancel">Cancel</button>
-      </div>
-      <div id="after" hidden>
-        <button id="save" class="main">Download</button>
-        <button id="roll">Turn upright</button>
-        <button id="again">Start over</button>
-      </div>
-      <div id="start">
-        <button id="pick" class="main">Choose a video</button>
-        <button id="film">Use my camera</button>
-        <input id="file" type="file" accept="video/*" hidden>
+<header class="bar"><div class="wrap">
+  <a class="name" href="#top">Video to 3D</a>
+  <a href="#demo">Demo</a><a href="#built">How it's built</a><a href="#uses">Uses</a><a href="#results">Results</a>
+  <a href="https://github.com/dsclapp6/video-to-3d">Code</a>
+</div></header>
+<main id="top">
+  <div class="wrap intro">
+    <h1>Video to 3D</h1>
+    <p>Turns an ordinary video of a place into a 3D scene that you can move around in.</p>
+  </div>
+  <section id="demo" class="wrap" aria-label="Demo">
+    <ul class="clips" id="clips"></ul>
+    <div class="pair" id="pair">
+      <figure>
+        <figcaption id="caption">The video</figcaption>
+        <div class="stage"><video id="video" aria-label="The video that the scene was made from"></video><canvas class="over" id="over"></canvas></div>
+      </figure>
+      <figure class="scene">
+        <figcaption>The 3D scene
+          <span class="tabs" id="show" role="group" aria-label="What the 3D view shows"><button type="button" value="scene" aria-pressed="true">Finished scene</button><button type="button" value="points" aria-pressed="false">Points and camera path</button></span>
+        </figcaption>
+        <div class="stage"><canvas id="view" tabindex="0" role="img" aria-label="The 3D scene. Drag it, or use the arrow keys, to look from another side."></canvas><span id="hint">Drag to look from another side</span><div class="wait" id="wait" role="status" hidden></div></div>
+      </figure>
+      <div class="under">
+        <div class="controls" id="controls"></div>
       </div>
     </div>
-    <a id="down" href="#how" aria-label="See it take shape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8 8 8-8"/></svg></a>
+    <p class="note">While the video plays, the 3D camera follows the path it was filmed along. When you drag the scene, the video jumps to the nearest filmed moment. The scenes were computed in advance.</p>
   </section>
-
-  <section id="how">
-    <canvas id="demo" aria-hidden="true"></canvas>
-    <img id="frame" src="example.webp" alt="A potted plant in the corner of a room" width="640" height="480" loading="lazy">
-    <h2>Drag it into shape.</h2>
-    <figure>
-      <input id="handle" type="range" min="0" max="1" step="any" value="0" aria-label="From video frame to finished scene">
-      <figcaption><span>Start with a video.</span> <span>It becomes loose dots.</span> <span>They settle into a place.</span></figcaption>
-      <button id="example">Watch it build</button>
-    </figure>
+  <section id="built" class="wrap">
+    <h2>How it's built</h2>
+    <ol class="steps">
+      <li><img src="steps/frames.jpg" alt="Nine frames from the video, taken from different sides." loading="lazy"><h3>Pick the sharpest frames</h3><p>The video is cut into 230 short time slots, and the sharpest frame of each one is kept.</p></li>
+      <li><img src="steps/matches.jpg" alt="Two frames next to each other, with lines between the details that appear in both." loading="lazy"><h3>Find the same details again</h3><p>Small details such as corners and print are recognized in many frames. How they shift from one frame to the next shows how the camera moved.</p></li>
+      <li><img src="steps/path.jpg" alt="Thousands of colored points in the shape of the scene, with a blue line for the path of the camera." loading="lazy"><h3>Work out the camera's path</h3><p>One path of the camera and one position for every detail have to explain all the frames together. The blue line is that path.</p></li>
+      <li><video src="steps/growth.mp4" poster="steps/growth.jpg" controls muted loop playsinline preload="none" aria-label="Recording of a scene being made. Loose dots turn into a sharp picture."></video><h3>Grow the 3D scene</h3><p>Each point becomes a small, soft blob of color. The blobs are moved, resized and multiplied 30,000 times until they look like the frames. Press play to see it happen.</p></li>
+    </ol>
+    <p>I wrote the frame picking, the scoring, the export for the web and everything you see on this page, including the code that draws the scene. Two open source programs do the heavy steps: COLMAP finds the camera's path, and msplat grows the blobs, a method known as Gaussian splatting. The Mac program is written in Python, and the page in plain JavaScript with WebGL.</p>
+    <div class="uses">
+      <div><h3>What to film</h3>
+        <ul class="plain">
+          <li>One to two minutes of video from any recent phone.</li>
+          <li>Walk slowly around the edge of the room and face inward, or circle the object. Go around again at another height, and end where you began.</li>
+          <li>Use plenty of even light, so that nothing is blurred.</li>
+          <li>Turning on the spot, moving people or pets, mirrors, windows and bare walls spoil the result.</li>
+        </ul></div>
+      <div><h3>What you get back</h3>
+        <ul class="plain">
+          <li>One file in the common .ply format for 3D scenes, usually 30 to 200 MB.</li>
+          <li>It opens in a viewer in your own browser. You can also send the file to someone, and they can open it in a free viewer such as SuperSplat.</li>
+          <li>You run the program yourself, on a Mac with Apple silicon. This page takes no uploads. <a href="https://github.com/dsclapp6/video-to-3d#try-it-on-your-own-video">Instructions are on GitHub</a>.</li>
+        </ul></div>
+    </div>
+  </section>
+  <section id="uses" class="wrap">
+    <h2>What it's for</h2>
+    <div class="uses">
+      <div><h3>Showing a property</h3><p>A buyer or tenant can look around a room that was filmed once with a phone. They can only go where the person filming went.</p></div>
+      <div><h3>Recording a place</h3><p>A crime scene, a building site or a historic interior can be looked at again after it has changed. Measuring in it would also need one known length, because a video alone does not show real size.</p></div>
+      <div><h3>Film and games</h3><p>A real location can become a background, with camera moves that were never filmed.</p></div>
+      <div><h3>Selling objects</h3><p>A shop can show a product from every side that was filmed, without anyone building a 3D model by hand.</p></div>
+    </div>
+  </section>
+  <section id="results" class="wrap">
+    <h2>How well it works</h2>
+    <p>One frame in eight was kept out when the scenes were made. Each scene was then drawn from those same camera positions and compared with the real frames.</p>
+    <figure class="compare"><img src="steps/halves.jpg" alt="One view of a scene. The left half is a frame of the video and the right half is drawn from the 3D scene." loading="lazy"><figcaption>Left of the white line is a real frame that was kept out. Right of it is the 3D scene.</figcaption></figure>
+    <ul class="plain">
+      <li>In the trolley, teapot and stage scenes, the drawn view is close enough to the frame that you have to look for the differences. Fine texture, such as the grain of a floor, comes out a little smoother.</li>
+      <li>In the lounge, the furniture and books are sharp, but the floor and plain walls are blotchy. Some views at the end of the room are clearly softer than the photos.</li>
+    </ul>
+    <p>The <a href="https://github.com/dsclapp6/video-to-3d#accuracy-and-limits">scores for every scene</a> are on GitHub.</p>
+    <ul class="plain">
+      <li>A scene is only sharp close to where the camera went, so the demo keeps you there.</li>
+      <li>Anything that moves while you film turns into a smear.</li>
+      <li>Blank walls, glass and mirrors are difficult, because they have few details to recognize.</li>
+      <li>Making one of these scenes took between 15 and 70 minutes on a Mac with an M4 Pro chip.</li>
+    </ul>
   </section>
 </main>
-<footer><a href="https://github.com/dsclapp6/video-to-3d">GitHub</a> <a href="about.html">About</a> <a href="https://darioushclapp.com">darioushclapp.com</a></footer>
-<noscript>This page needs JavaScript to draw the scene.</noscript>
+<footer><div class="wrap">
+  <nav><a href="https://darioushclapp.com">darioushclapp.com</a><a href="https://github.com/dsclapp6/video-to-3d">Code on GitHub</a><a href="licenses.txt">Licenses</a></nav>
+  <p>Phone videos: Otto Seiskari and Jerry Ylilammi, <a href="https://zenodo.org/records/10848124">Smartphone Dataset</a>, CC BY-SA 4.0. Lounge: Xuqian Ren and others, <a href="https://zenodo.org/records/10230733">MuSHRoom</a>, CC BY 4.0, 441 photos that a phone app took during one walk. Drone video: Hermann, Böhmer, Hinz and Weinmann, <a href="https://zenodo.org/records/22787920">JB3D</a>, CC BY 4.0, shown at three times its speed.</p>
+</div></footer>
 </body>
 </html>

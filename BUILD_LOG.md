@@ -12,7 +12,7 @@ Two things have to be solved, in order. First, where was the camera for each pic
 
 Most splatting software expects an NVIDIA graphics card. This Mac has none. Two packages do the hard parts and install without compiling anything: COLMAP, which finds the camera, and msplat, which trains the blobs on Apple graphics chips. The viewer draws with a library called Spark. What is built here is everything around them: choosing frames, the checks and messages, keeping the test photos separate, scoring, the experiment, and the viewer's controls.
 
-The website is different. Neither package runs in a browser, so the browser version has its own camera tracker, trainer and 3D view, written from scratch. The Mac program keeps the two packages, because they give sharper scenes.
+The first website was different. Neither package runs in a browser, so it had its own camera tracker, trainer and 3D view, written from scratch. The site today only shows scenes that the Mac program made, and of that code it keeps the 3D view.
 
 ## How it works, in everyday terms
 
@@ -20,14 +20,7 @@ Imagine someone hands you 200 photos of a room, shuffled. You could still work o
 
 Then each dot becomes a soft blob of color. The program draws the scene from where a photo was taken, compares it with the photo, and nudges every blob to shrink the difference. It does that 7,000 times, splitting blobs where more detail is needed and removing ones that don't help.
 
-<p>
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/how-it-works-phone-dark.webp">
-  <source media="(max-width: 600px)" srcset="docs/how-it-works-phone-light.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.webp">
-  <img alt="Four steps. 1: nine photos of a garden table. 2: a cloud of colored points seen from above, ringed by blue dots where the photos were taken. 3: one view of the table drawn as points, then as solid blobs, then as the finished scene. 4: the left half of a real photo joined to the right half of the same view drawn from the scene, marked 30.5 dB." src="docs/how-it-works-light.webp" width="100%">
-</picture>
-</p>
+The [README](README.md#how-it-works) shows a picture of each step.
 
 ## What went wrong
 
@@ -65,6 +58,8 @@ With 3 to 12 photos of the truck and playroom, the score peaked early and then f
 
 ## Making it work in a browser
 
+*This part is about the first website. It built a scene from your own video inside the page, and it has since been replaced.*
+
 The website had to do in seconds, while you film, what the Mac program does in minutes afterwards. These are the things that went wrong on the way.
 
 ### The camera path curled up and died
@@ -101,7 +96,7 @@ The Mac program had only seen older test footage, so I ran it on the same four p
 
 The Mac viewer now finds "up" the way the website does, using the same code: from the left and right sides of the pictures, which stay level when you tilt the phone down. That doesn't cure the bike, because nothing in the file says which side of the picture is the top. So it also has the website's **Turn upright** button, and one click fixed both scenes. At first the browser remembered the turn, but a browser keeps a separate memory for each port, and a second viewer opens on another port. So the turn is now saved in the scene's own folder.
 
-`docs/phone_test.py` now repeats all four phone results. Its first two runs died because the site with the clips was busy or went silent halfway, so downloads now try again. The full run then landed within 0.1 decibels of the first scores on every clip, and the README gives the new ones.
+A script repeated all four phone results. Its first two runs died because the site with the clips was busy or went silent halfway, so downloads now try again. The full run then landed within 0.1 decibels of the first scores on every clip, and the README gives the new ones.
 
 ### The checks passed on broken code
 
@@ -140,6 +135,42 @@ My first version also stopped any clip that had lost the camera for 40% of the w
 ### Pretending to scan my own room
 
 Before calling it finished, I followed the steps from the start, as someone with a new video would. The website used only the first minute of a longer video and never said so, while the filming guide asked for more. While filming, nothing told you when you had enough. And the README showed a command, but not how to get the video from the phone to it. The page now says when only the first minute is used, and points to **Finish now** once it has 40 views. The README has the steps in order.
+
+## Starting the website over
+
+### What people saw first
+
+The first website asked you for a video. A visitor without one got a garden and a lot of explaining. With a video, you waited a minute and got a scene that was clearly softer than what the Mac program makes: 24.3 to 25.5 decibels on steady phone clips, against 29.1 to 31.2. All the work went into the part that looked worst.
+
+So the page now shows finished scenes next to the videos they came from. They are trained on the Mac with more steps, more frames and larger pictures than a browser could manage. The camera tracker and the trainer for the browser are gone. The 3D view stayed.
+
+### Making it obvious that the scene came from the video
+
+A 3D scene alone could have been modeled by hand. So the two are tied together. Play the video and the 3D camera follows the filmed path. Drag the scene and the video jumps to the nearest filmed moment. For that to be convincing the two pictures have to match to the pixel, so the clip is first straightened with the lens that was worked out along the way.
+
+### Never showing the bad side
+
+The old limits on dragging tried to work out which parts of the view had been filmed well enough. The new rule is simpler. Every view is pulled back toward the filmed views around it, weighted by how close they are. Drag away from the path and you slide along it. A check drags in eight directions from many places in every scene and measures the distance to the nearest filmed view.
+
+### Up, again
+
+The way of finding "up" from the left and right sides of the frames failed on the teapots. The person filming hardly walked around them, so the sides of the frames pointed in nearly the same direction, and that fits any amount of tilt. The answer was off by about 55 degrees. The tops of the frames now settle such a case. I chose how much they count by comparing the result with the table top, which is known to be level. That leaves 7 degrees.
+
+### The scene that stopped growing
+
+Training should turn some 30,000 dots into several hundred thousand. The first run of the tea trolley sat at 14,994 for thousands of steps, and shrank before that. The new scenes were set to one plain color per blob to keep the files small. I ran short tests that changed only that setting. With plain color the count stuck at 27,219. With the full color model it kept rising. So the fault comes with that one setting in the training library. The way around it is to ask for the next color model up and never switch it on. The colors stay plain, and after 2,500 steps the scene had 158,780 blobs.
+
+### Finding a room
+
+A stranger tried the old page with a flat to let in mind and wanted a real room to walk through. Open recordings of rooms that may be republished are rare. The best was a set from Finland for testing 3D reconstruction, with ten rooms recorded on an iPhone. The lounge in it has sofas, armchairs and full bookshelves. It is a set of photos the app took during the walk, so the "video" on the page is those photos in order, and the page says so.
+
+### The fog
+
+The finished lounge looked crisp in the training program and foggy on the page. Until then I had only scored the training program's pictures. So I had the page draw the same 53 hidden frames and scored those as well: 19.3 decibels, against 25.0.
+
+Part of it was the file. It had room for 700,000 of the 3 million blobs, and picking the most visible ones left out most of the small, sharp ones. Training now adds blobs more sparingly. The lounge ends with about 600,000, nearly all of them fit, and the training program's own score hardly changed.
+
+The rest was one missing line in the code that draws the scene. A flat screen stretches things near its edge. The page applied that stretch to blobs far outside the picture too, where it grows without limit, so a cushion beside the camera could cover the whole view in a thin haze. Hiding everything close to the camera cleared some views and tore holes in others. Limiting the stretch to a little past the edge of the picture fixed all of them: 24.7 decibels, against 24.9 in the training program.
 
 ## What surprised me
 

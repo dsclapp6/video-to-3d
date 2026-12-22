@@ -1,25 +1,24 @@
 Video to 3D. The code of this site is MIT licensed (https://github.com/dsclapp6/video-to-3d), apart from these files.
 
-garden-small.bin, garden.bin, garden.webp: 3D scenes and a picture made from the "garden" photos of the
-Mip-NeRF 360 dataset by Barron et al., 2022 (https://jonbarron.info/mipnerf360/), CC BY 4.0
-(https://creativecommons.org/licenses/by/4.0/). Changed: turned into splats by this project.
+scenes/lounge (.mp4, .jpg, .bin, .json): photos from "iPhone dataset (Basic Data)" of MuSHRoom by Xuqian Ren and others
+(https://zenodo.org/records/10230733), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: photos 410 to
+850 of the room "olohuone" were shrunk, straightened and joined into a video. The 3D scene was made from them by this
+project.
 
-example.mp4, example.bin: a clip filmed on a Pixel 5, from "Gaussian Splatting on the Move - Smartphone Dataset"
-by Otto Seiskari and Jerry Ylilammi (https://zenodo.org/records/10848124), CC BY-SA 4.0
-(https://creativecommons.org/licenses/by-sa/4.0/). Changed: the clip was shrunk to 960 x 720, its sound was
-removed, and a screen on the wall was painted over, because it showed a Wi-Fi password;
-example.bin is the 3D scene this site made from it. Both are shared under the same license, CC BY-SA 4.0.
+scenes/trolley (the same four files) and the pictures in steps/: a clip filmed on a Pixel 5, and
+scenes/pots (the same four files): a clip filmed on an iPhone. Both are from "Gaussian Splatting on the Move -
+Smartphone Dataset" by Otto Seiskari and Jerry Ylilammi (https://zenodo.org/records/10848124), CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/). Changed: the clips were shrunk and straightened and their sound was
+removed. The pictures and the 3D scenes were made from the clips by this project. All of it is shared under the same
+license, CC BY-SA 4.0.
 
-example.webp: one frame of that clip, straightened by this site's tracker. Also under CC BY-SA 4.0.
+scenes/stage (.mp4, .jpg, .bin, .json): a drone video from the JB3D dataset by Hermann, Boehmer, Hinz and Weinmann
+(https://zenodo.org/records/22787920), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: the video was
+shrunk, straightened and sped up three times. The 3D scene was made from it by this project.
 
-young-serif.woff2: Young Serif, SIL Open Font License 1.1, the Latin characters. Copyright 2023 The Young Serif Project
-Authors (https://github.com/noirblancrouge/YoungSerif). The license text at the end of this file covers it too.
-
-atkinson.woff2: Atkinson Hyperlegible Next, SIL Open Font License 1.1. Changed: reduced to the characters
-this site uses. The text of the license follows.
-
-
-Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)
+font.woff2: Schibsted Grotesk, SIL Open Font License 1.1. Copyright 2023 The Schibsted-Grotesk Project Authors
+(https://github.com/schibsted/schibsted-grotesk). Changed: reduced to the characters this site uses. The text of the
+license follows.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -55,15 +55,9 @@ PSNR measures color error in decibels, and SSIM measures matching structure. Hig
 
 ## What it looks like
 
-Near the photographer's path, beside the real photo:
+I compared the drawn views with the held-out photos, and then swung the camera 25 and 50 degrees upward, where no photo was taken. There is nothing to score against up there, so that part is judged by eye.
 
-![The garden from held-out viewpoints](views_near_path.jpg)
-
-Swung 25 and 50 degrees upward, where no photo was taken. There is nothing to score against here, so this is judged by eye:
-
-![The garden from above the path](views_above_path.jpg)
-
-With 3 photos the garden is shreds. With 6 and 12 the table is recognizable, but there are holes torn in the ground beside it. From 24 up it holds together, even from above. In the top row the sky stays partly black at almost every count, which is why those scores are low while the table looks right.
+With 3 photos the garden is shreds. With 6 and 12 the table is recognizable, but there are holes torn in the ground beside it. From 24 up it holds together, even from above.
 
 **Height mattered as much as number.** The garden was photographed from about 10 to 40 degrees above the table, and its view from above survives. The truck was photographed only from about 7 to 17 degrees, at head height. Even with 219 photos, its view from 50 degrees higher fell apart.
 
@@ -88,16 +82,10 @@ Covering part of the circle should need fewer cameras at the same spacing: about
 
 ## Run it again
 
-The garden alone:
+Get the garden photos from the [Mip-NeRF 360 page](https://jonbarron.info/mipnerf360/) and put the folder `garden/images_4` at `data/garden`. The truck (Tanks and Temples) and playroom (Deep Blending) photos come in one [683 MB download](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/datasets/input/tandt_db.zip). Unzip it into `data/tandt_db`. The pictures are not shown here because their licenses don't clearly allow it. Then:
 
 ```bash
-.venv/bin/python get_demo.py && .venv/bin/python sparse.py data/garden --counts 3 6 12 24 50 && .venv/bin/python report.py garden
-```
-
-The truck (Tanks and Temples) and playroom (Deep Blending) photos come in one [683 MB download](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/datasets/input/tandt_db.zip). Their pictures are not shown here because their licenses don't clearly allow it. Unzip it into `data/tandt_db`, then:
-
-```bash
-.venv/bin/python sparse.py data/tandt_db/tandt/truck/images data/tandt_db/db/playroom/images && .venv/bin/python report.py
+.venv/bin/python sparse.py data/garden data/tandt_db/tandt/truck/images data/tandt_db/db/playroom/images && .venv/bin/python report.py
 ```
 
 Finished runs are kept, so it can be stopped and started again.

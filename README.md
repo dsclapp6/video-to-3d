@@ -1,43 +1,23 @@
 # Video to 3D
 
-Turn a video into a 3D scene you can fly through.
+Turns an ordinary video of a place into a 3D scene that you can move around in.
 
-<a href="demo/demo.mp4"><img src="demo/demo.webp" alt="Flying around a garden table, seen from places no photo was taken" width="100%"></a>
+<a href="https://splat.darioushclapp.com"><img src="docs/page.jpg" alt="The website. On the left a phone video of a tea trolley, on the right the 3D scene made from it, seen from the same place." width="100%"></a>
 
-No camera took this shot. The scene was built from 185 ordinary photos of a garden table, and every frame here is drawn from a viewpoint in between them.
+**Try it: [splat.darioushclapp.com](https://splat.darioushclapp.com).** The page shows four finished scenes next to the videos they were made from. Drag a scene and the video jumps to the nearest filmed moment. Play the video and the 3D camera follows the path it was filmed along.
 
-The photos are from a **public dataset**, Mip-NeRF 360. Both the Mac program and the website were also tested on four public phone clips. The biggest limit: the scene holds up near where the camera went and falls apart far from it.
-
-**Try it in your browser: [splat.darioushclapp.com](https://splat.darioushclapp.com).** Film something with your camera, or pick a video, and the scene grows while you watch. With no video at hand, press **Watch it build** to see an example clip turned into a scene.
+The biggest limit: a scene is only sharp close to where the camera went.
 
 ## How it works
 
-<p>
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/how-it-works-phone-dark.webp">
-  <source media="(max-width: 600px)" srcset="docs/how-it-works-phone-light.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.webp">
-  <img alt="Four steps. 1: nine photos of a garden table. 2: a cloud of colored points seen from above, ringed by blue dots where the photos were taken. 3: one view of the table drawn as points, then as solid blobs, then as the finished scene. 4: the left half of a real photo joined to the right half of the same view drawn from the scene, marked 30.5 dB." src="docs/how-it-works-light.webp" width="100%">
-</picture>
-</p>
+| | |
+|---|---|
+| <img src="web/steps/frames.jpg" alt="Nine frames from the video, taken from different sides."> | **1. Pick the sharpest frames.** The video is cut into equal time slots and the sharpest frame of each one is kept. |
+| <img src="web/steps/matches.jpg" alt="Two frames next to each other, with lines between the details that appear in both."> | **2. Find the same details again.** Small details are recognized in many frames. How they shift from one frame to the next shows how the camera moved. |
+| <img src="web/steps/path.jpg" alt="Thousands of colored points in the shape of the scene, with a blue line for the path of the camera."> | **3. Work out the camera's path.** One path and one position for every detail have to explain all the frames together. This is called structure-from-motion. |
+| <img src="web/steps/halves.jpg" alt="One view. The left half is a frame of the video and the right half is drawn from the 3D scene."> | **4. Grow the scene.** Each point becomes a small, soft blob of color, called a Gaussian splat. The blobs are moved, resized and multiplied until they match the frames. Left is a real frame that was kept out of this step, right is the finished scene. |
 
-1. **Pick sharp frames.** The video is cut into 200 equal time slots and the sharpest frame in each is kept.
-2. **Find the camera.** The same small details are found in many frames. That is enough to work out where the camera was each time, and where those details sit in space. This is called structure-from-motion. In the picture, each blue dot is one photo's position.
-3. **Grow the scene.** Each point becomes a small, soft, see-through blob of color, called a Gaussian splat. The blobs are moved, resized, recolored and multiplied until they match the frames. The picture shows one view three ways: the points it starts from, a sample of the blobs drawn solid, and the finished scene.
-4. **Check it.** One frame in eight is kept out of step 3. The scene is drawn from that frame's position and compared with the real picture. Here the left half is the photo and the right half is drawn. This view scores 30.5 dB, and the 24 test photos average 29.3 ([what that means](#accuracy-and-limits)).
-
-### How many photos does it take?
-
-<p>
-<picture>
-  <source media="(max-width: 600px)" srcset="docs/how-many-photos-phone.webp">
-  <img alt="The same view of the garden table drawn from scenes built with 3, 6, 12 and 24 photos. With 3 it is shreds. With 6 and 12 the table is there but the ground is torn. With 24 it looks whole." src="docs/how-many-photos.webp" width="100%">
-</picture>
-</p>
-
-None of these four scenes was trained on a photo from this spot. The garden was the easiest of three places I tested, with 3 to 50 photos each, and their camera positions came from the full set of photos. With 3 or 6 photos, every place came apart somewhere. It took 24 to 50, all the way around, to look believable. [The full test](docs/how-many-cameras.md) has the scores and more pictures.
-
-## Try it
+## Try it on your own video
 
 You need a Mac with Apple silicon (M1 or newer), macOS 14, and [Python](https://www.python.org/downloads/) 3.12 or 3.13.
 
@@ -46,11 +26,9 @@ git clone https://github.com/dsclapp6/video-to-3d.git && cd video-to-3d
 ./splat my_room.mov
 ```
 
-To scan your own room:
-
-1. Film it, following the [guide below](#filming-guide), and AirDrop the video to your Mac.
+1. Film the place, following the [guide below](#filming-guide), and AirDrop the video to your Mac.
 2. In Terminal, type `./splat ` with a space after it, drag the video in, and press Return.
-3. Wait. The garden's 185 photos took about 14 minutes on a busy M4 Pro. The scene then opens in your browser.
+3. When it is done, the scene opens in your browser.
 4. Lying on its side? Press **Turn upright**. To come back another day, run `./splat --view` and the video's name.
 
 The first run installs what it needs into the project folder. A second video with the same name replaces the first scene, so add `--name` to keep both.
@@ -59,14 +37,16 @@ The first run installs what it needs into the project folder. A second video wit
 |---|---|
 | `./splat my_photos/` | Use a folder of photos instead, iPhone HEIC included |
 | `./splat --view my_room` | Open a finished scene again |
-| `./splat my_room.mov --iters 15000` | Train longer than the default 7,000 steps |
-| `./splat my_room.mov --frames 300 --size 1600` | Keep more frames, at a higher resolution |
-| `.venv/bin/python get_demo.py && ./splat data/garden` | Build the garden scene (195 MB download). The clip above used larger photos and 20,000 steps |
-| `.venv/bin/python check.py` | Run the fast self-checks |
-| `.venv/bin/python docs/desk_test.py` | Repeat the two desk-video results below (downloads 27 MB) |
-| `.venv/bin/python docs/phone_test.py` | Repeat the four phone-clip rows below (downloads 250 MB) |
+| `./splat my_room.mov --iters 30000 --frames 230 --size 1600` | The quality of the scenes on the website. The default is 7,000 steps, 200 frames and 1,000 pixels, which is much faster |
+| `.venv/bin/python make_site.py` | Build the website's scenes again, downloads included |
+| `.venv/bin/python check.py` and `node check-web.mjs` | Run the fast self-checks |
+| `.venv/bin/python docs/desk_test.py` | Repeat the desk-video results below (downloads 27 MB) |
 
 In the viewer, press **Play tour**, or drag to look and use W A S D to move. A slider jumps to any frame, and a checkbox lays the real picture over the scene.
+
+### What you get
+
+`scenes/my_room/splat.ply` is the finished scene, in the common .ply format for Gaussian splats, usually 30 to 200 MB. The viewer on your Mac opens it. To share it, send that file: free viewers such as [SuperSplat](https://superspl.at/editor) open it in a browser.
 
 ### Filming guide
 
@@ -78,55 +58,47 @@ In the viewer, press **Play tour**, or drag to look and use W A S D to move. A s
 
 If part of a video can't be lined up, the program names the seconds to film again.
 
-## In the browser
+## The website
 
-The [website](https://splat.darioushclapp.com) does a lighter version of this with nothing to install. It is separate code (in [web/](web/)), all written for this project: the camera tracker, the trainer (on WebGPU, which lets a web page use the graphics chip) and the 3D view. It differs from the Mac program in four ways:
+[web/](web/) is a static page with no libraries and no build step. `make_site.py` prepares everything it shows with the same code as the Mac program, and nothing is corrected by hand.
 
-- It works at 640 pixels wide, with about 56,000 to 140,000 splats and one color per splat from every side. The Mac program keeps more detail and lets shine change as you move.
-- It finishes about a minute after you pick a video, and it is less sharp. On the garden it scores 27.7 dB where the Mac program scores 29.3.
-- It uses only the first minute of a video, so go around once.
-- It keeps you near where the camera went. Move away and the view first zooms in a little, then stops, because past that point there is nothing real to show.
-- It turns down a clip that is too short, too dark or filmed standing still, and stops early if it loses the camera for much of the clip.
-- It follows the camera forward in time. If it loses track in a fast, shaky video, that part is left out.
+- **One color per splat.** The scenes on the page are trained without the extra data that lets shine change as you move. That makes the files several times smaller.
+- **One lens for both pictures.** The clip is straightened with the lens that was worked out in step 3, so the clip and the scene line up exactly.
+- **Fewer comparisons.** These clips are one continuous shot each, so a frame is compared with its neighbors, and every fifth frame with every other fifth one, which still notices when the camera returns to a place.
+- **The camera stays where it was filmed.** Every view is pulled back to the filmed views around it. `check-web.mjs` drags in every direction from many places in every scene and measures how far a view can get from a filmed one.
 
-A finished scan is gone when you close the page. **Download** saves it as a `.ply` file, which most splat viewers can open.
+**The lounge is a photo sequence.** A phone app took these 441 photos during one walk through the room, and no video of it was published. All of them were used, and the page plays them at 8 a second.
 
-Without WebGPU you still get the camera path and a rough sketch. To run it yourself, use `python3 -m http.server -d web` and open `localhost:8000`.
+**How the clips were chosen.** They had to have a license that allows republishing, differ from each other, and be filmed by someone who moves around the subject. I left out clips with blurry or sideways footage and one that shows a Wi-Fi password. So these scenes show what the program does with good footage. The desk video in the table below is an older, harder test.
+
+To run it yourself, use `python3 -m http.server -d web` and open `localhost:8000`.
 
 ## Accuracy and limits
 
-| Test | Truth | Result |
+| Test | Compared with | Result |
 |---|---|---|
-| Handheld desk video, 87 s, 640x480 | 25 frames it never saw | 26.4 dB PSNR, 0.915 SSIM |
+SCORES
+| Handheld desk video, 87 s, 640x480, default settings | 25 frames it never saw | 26.4 dB PSNR, 0.915 SSIM |
 | Same video: path of the camera | Motion capture, 22 m walk | 7.6 cm typical error, 17 cm worst |
-| Garden, 161 photos | 24 photos it never saw | 29.3 dB PSNR, 0.894 SSIM |
-| Mac program, three steady phone clips | 25 frames of each it never saw | 29.1 to 31.2 dB PSNR, 0.903 to 0.938 SSIM |
-| Mac program, one fast, shaky phone clip | 25 frames it never saw | 25.9 dB PSNR, 0.881 SSIM |
-| Browser, three steady phone clips | Frames kept out of training | 24.3 to 25.5 dB PSNR |
-| Browser, one fast, shaky phone clip | Frames kept out of training | 23.6 dB PSNR |
-| Browser: path of the camera in the desk video | The Mac program's path | Typically 2% of the path's width and 4 degrees off |
 
-PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 25 to 30 looks good. In every test, the held-out frames still helped find the camera. SSIM measures whether edges and texture match, and 1 is identical. The camera-path error is after matching scale, position and start time, which video alone can't give.
+PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 25 to 30 looks good. SSIM measures whether edges and texture match, and 1 is identical. In every test the held-out frames still helped find the camera. The camera-path error is after matching scale, position and start time, which video alone can't give.
 
 - **Anything that moves** while you film turns into smears.
 - **Shiny, see-through or blank surfaces** confuse step 2.
-- **A video filmed with the phone turned can open on its side.** Two of the four phone clips did in the Mac viewer. Press **Turn upright** until it stands; the viewer remembers.
+- **A video filmed with the phone turned can open on its side.** Press **Turn upright** until it stands; the viewer remembers.
 - **There is no real size.** Video can't tell a room from a doll's house.
-- **It needs many viewpoints.** The places I tested took 24 to 50 photos to look believable, taken all the way around.
-- **The website has not run on a real phone yet.** It has only been tested at phone size on a Mac.
+- **It needs many viewpoints.** The three places I tested took 24 to 50 photos to look believable, taken all the way around. [The full test](docs/how-many-cameras.md) has the scores.
 
 ## The story
 
-With 219 photos of a truck, the view from above still fell to pieces. The [build log](BUILD_LOG.md) explains why, and what else went wrong.
+The [build log](BUILD_LOG.md) tells how it came together and what went wrong. An earlier version of the website turned your own video into a scene inside the browser. It worked, but the scenes were visibly softer than these, so it was taken out.
 
 ## Credits
 
-**Built here:** choosing frames, the checks and messages around each step, the train and test split, the scoring, the camera-count experiment, and the viewer's controls and tour.
+**Built here:** choosing frames, the checks and messages around each step, the train and test split, the scoring, the camera-count experiment, the Mac viewer's controls and tour, and all of the website, including its file format and the code that draws the splats.
 
-**Built on:** two libraries do the hardest steps. [COLMAP](https://colmap.github.io), through `pycolmap` (BSD), finds the camera. [msplat](https://github.com/rayanht/msplat) (Apache 2.0) trains the splats on the Mac's graphics chip. [Spark](https://sparkjs.dev) and [three.js](https://threejs.org) (both MIT, included in `viewer/vendor/`) draw the scene in the browser. The method is from [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) (Kerbl et al., 2023).
+**Built on:** two libraries do the hardest steps. [COLMAP](https://colmap.github.io), through `pycolmap` (BSD), finds the camera. [msplat](https://github.com/rayanht/msplat) (Apache 2.0) trains the splats on the Mac's graphics chip. [Spark](https://sparkjs.dev) and [three.js](https://threejs.org) (both MIT, included in `viewer/vendor/`) draw the scene in the Mac viewer. The method is from [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) (Kerbl et al., 2023).
 
-**Pictures:** the garden is from [Mip-NeRF 360](https://jonbarron.info/mipnerf360/) (Barron et al., 2022), released under [CC BY 4.0](https://smerf-3d.github.io/#data); the renders here are made from it. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The phone clips are from the [Spectacular AI smartphone dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The example clip in `web/` was made smaller, its sound was removed, and a screen on the wall was painted over. The clip, and the frame and scene made from it, stay under that license.
-
-**Website typefaces:** Young Serif and Atkinson Hyperlegible Next (SIL Open Font License).
+**Videos:** the lounge is from [MuSHRoom](https://zenodo.org/records/10230733) by Xuqian Ren and others ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The tea trolley and the teapots are from the [Smartphone Dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The concert stage is from [JB3D](https://zenodo.org/records/22787920) by Hermann, Böhmer, Hinz and Weinmann ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), sped up three times. The scenes and pictures made from the phone videos stay under CC BY-SA 4.0. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The website's typeface is Schibsted Grotesk (SIL Open Font License).
 
 The code is under the [MIT License](LICENSE).

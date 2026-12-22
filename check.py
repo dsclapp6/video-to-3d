@@ -1,14 +1,15 @@
 """Fast checks, no downloads or GPU: .venv/bin/python check.py"""
-import functools, http.server, json, tempfile, threading, urllib.request
+import functools, gzip, http.server, json, tempfile, threading, urllib.request
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pycolmap
 
+from make_site import pack, upright
 from sparse import angle_to_nearest, spread
 import splat
-from splat import extract_frames, missing, pick_sharpest, poses_of, psnr, render, sharpness, split, ssim, write_scene, \
+from splat import extract_frames, film_pairs, missing, pick_sharpest, poses_of, psnr, render, sharpness, split, ssim, write_scene, \
     write_training_set
 
 rng = np.random.default_rng(0)
@@ -40,6 +41,12 @@ with tempfile.TemporaryDirectory() as d:
 # the message about footage that could not be placed
 assert missing(["0:01", "0:02", "0:03", "0:04", "0:05"], [1, 0, 0, 1, 0]) == ["0:02 to 0:03 (2)", "0:05 (1)"]
 assert missing(["0:01", "0:02"], [1, 1]) == []
+
+# frames of one shot: neighbors are compared, and so is the start with the end, each pair once
+film = [f"{i:05d}.jpg" for i in range(101)]
+pairs = film_pairs(film)
+assert len(set(pairs)) == len(pairs) < 101 * 100 / 2 and all(a < b for a, b in pairs)
+assert (film[3], film[4]) in pairs and (film[0], film[100]) in pairs and (film[3], film[90]) not in pairs
 
 # split: disjoint, complete, every 8th; sparse picks never touch the held-out set
 names = [f"{i:05d}.jpg" for i in range(100)]
@@ -117,6 +124,29 @@ inside = np.array([at[n] for n in tr])
 assert np.allclose(inside.mean(0), 0, atol=1e-6) and abs(np.abs(inside).max() - 1) < 1e-6
 assert np.allclose((at[te[0]] - at[tr[0]]) * np.abs(np.array(tp)[:, :3, 3] - np.array(tp)[:, :3, 3].mean(0)).max(),
                    poses[te[0]][:3, 3] - poses[tr[0]][:3, 3], atol=1e-5)
+
+# the page's scene file: every value comes back within one step of its scale (web/view.js unpacks it the same way)
+n = 1000
+place, size = rng.normal(0, 3, (n, 3)).astype(np.float32), rng.uniform(-11, 3, (n, 3)).astype(np.float32)
+turn, color, opacity = rng.normal(size=(n, 4)), rng.random((n, 3)), rng.random(n)
+turn /= np.linalg.norm(turn, axis=1, keepdims=True)
+data = gzip.decompress(pack(place, size, turn, color, opacity))
+blocks = -(-n // 256)
+assert np.frombuffer(data, np.uint32, 1)[0] == n and len(data) == 4 + blocks * 24 + n * 16
+boxes, cols = np.frombuffer(data, np.float32, blocks * 6, 4).reshape(-1, 6), np.frombuffer(data, np.uint8, offset=4 + blocks * 24).reshape(16, n)
+box = boxes[np.arange(n) // 256]
+back = box[:, :3] + (cols[:6:2] + 256.0 * cols[1:6:2]).T / 65535 * box[:, 3:]
+nearest = np.linalg.norm(place[:, None] - back[None], axis=2)   # packing changes the order
+assert nearest.min(1).max() < 1e-3
+order = nearest.argmin(0)
+assert np.abs(cols[6:9].T / 255 * 16 - 12 - size[order]).max() < .04
+assert np.abs(cols[12:15].T / 255 - color[order]).max() < .003 and np.abs(cols[15] / 255 - opacity[order]).max() < .003
+
+# up is found from level frames, even when the camera looks well below the horizon
+tilt = np.radians(35)
+sides = np.array([[np.cos(a), np.sin(a), 0] for a in np.linspace(0, 1.5, 20)])
+tops = np.array([[np.sin(a) * -np.sin(tilt), np.cos(a) * np.sin(tilt), np.cos(tilt)] for a in np.linspace(0, 1.5, 20)])
+assert upright(sides, tops)[2] > .999
 
 # Turn upright is saved only as one digit 0-3, only into a scene that exists, and only from this computer
 with tempfile.TemporaryDirectory() as t:

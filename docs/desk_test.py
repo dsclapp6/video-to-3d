@@ -11,7 +11,7 @@ import pycolmap
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
-from get_demo import TLS
+from get_clips import TLS
 from splat import poses_of
 
 URL = "https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_long_office_household-"

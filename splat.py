@@ -99,15 +99,26 @@ def warn_if_unpromising(count, sharp):
 
 
 # ---------- 2. Structure-from-Motion ----------
-def run_sfm(frames, work, names=()):
-    """Work out where each photo was taken from. Returns the largest model that fits together, or None."""
+def film_pairs(names, near=15, every=5):
+    """Pairs of frames worth comparing in one long shot: neighbors, and every few frames all others, to notice a return"""
+    n = len(names)
+    return [(names[i], names[j]) for i in range(n) for j in range(i + 1, n) if j - i <= near or i % every == j % every == 0]
+
+
+def run_sfm(frames, work, names=(), in_order=False):
+    """Work out where each photo was taken from. Returns the largest model that fits together, or None.
+    `in_order` is much faster and is for frames of one continuous shot."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     db = work / "colmap.db"
     pycolmap.set_random_seed(0)
     pycolmap.logging.minloglevel = int(pycolmap.logging.ERROR)
     pycolmap.extract_features(db, frames, image_names=list(names), camera_mode=pycolmap.CameraMode.SINGLE)
-    pycolmap.match_exhaustive(db)
+    if in_order:
+        (work / "pairs.txt").write_text("\n".join(map(" ".join, film_pairs(sorted(names or (f.name for f in frames.iterdir()))))))
+        pycolmap.match_image_pairs(db, pairing_options=pycolmap.ImportedPairingOptions(match_list_path=work / "pairs.txt"))
+    else:
+        pycolmap.match_exhaustive(db)
     models = pycolmap.incremental_mapping(db, frames, work)
     return max(models.values(), key=lambda m: m.num_reg_images(), default=None)
 
@@ -166,19 +177,21 @@ def quiet():
             os.dup2(screen.fileno(), 1)
 
 
-def train(folder, iters, peek=None):
-    """Train on every photo in `folder`. `peek(step, trainer)` is called four times along the way."""
+def train(folder, iters, peek=None, at=None, **options):
+    """Train on every photo in `folder`. `peek(step, trainer)` is called after the steps in `at`, or four times.
+    `options` go to msplat's TrainingConfig."""
     data = msplat.load_dataset(str(folder))
-    cfg = msplat.TrainingConfig(iterations=iters, num_downscales=0, bg_color=[0.0, 0.0, 0.0], keep_crs=True)
+    cfg = msplat.TrainingConfig(iterations=iters, num_downscales=0, bg_color=[0.0, 0.0, 0.0], keep_crs=True, **options)
     trainer = msplat.GaussianTrainer(data, cfg)
 
+    at = set(at or range(max(iters // 4, 1), iters + 1, max(iters // 4, 1)))
     with quiet() as screen:
-        def report(s):
-            print(f"\r  {100 * s.iteration // iters:3d}%  {s.splat_count:,} splats", end="", file=screen, flush=True)
-            if peek and s.iteration % max(iters // 4, 1) == 0:
-                peek(s.iteration, trainer)
-
-        trainer.train(report, callback_every=max(iters // 20, 1))
+        for i in range(1, iters + 1):
+            s = trainer.step()
+            if i % max(iters // 20, 1) == 0:
+                print(f"\r  {100 * i // iters:3d}%  {s.splat_count:,} splats", end="", file=screen, flush=True)
+            if peek and i in at:
+                peek(i, trainer)
         print(file=screen)
     return trainer
 
@@ -262,7 +275,7 @@ def serve(scene):
 
 
 # ---------- one command ----------
-def prepare(src, scene, want=200, size=1000):
+def prepare(src, scene, want=200, size=1000, in_order=False):
     """Frames, poses and undistorted images in scene/dense. Reused if made from the same files and settings."""
     files = sorted(src.iterdir()) if src.is_dir() else [src]
     source = [want, size] + [[p.name, p.stat().st_size, int(p.stat().st_mtime)] for p in files]
@@ -275,7 +288,7 @@ def prepare(src, scene, want=200, size=1000):
     n = len(labels)
     print(f"Working out where the camera was for {n} images. This is the slow step...", flush=True)
     t = time.time()
-    rec = run_sfm(scene / "frames", scene / "sfm")
+    rec = run_sfm(scene / "frames", scene / "sfm", in_order=in_order)
     if rec is None or rec.num_reg_images() < 3:
         raise SystemExit("These images could not be lined up. Usual causes: too dark or blurry, turning on the spot "
                          "instead of walking, or bare walls. The filming guide in README.md shows what works.")
