@@ -2,5 +2,5 @@
 __pycache__/
 .DS_Store
 # rebuilt by the commands in README.md
-data/
-scenes/
+/data/
+/scenes/
