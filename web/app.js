@@ -36,7 +36,7 @@ async function open(name) {
     scene = { ...info, filmed: name === "lounge" ? "The photos" : "The video", shots, spots: spread(info.points) };
     now = goal = filmedAt(shots, 0);
     outside = overview(scene);
-    if (view) { view.set(data); view.put("points", "POINTS", scene.spots); view.put("path", "LINE_STRIP", shots.flatMap(s => [...s.eye, ...ACCENT])); }
+    if (view) { view.set(data, info.height); view.put("points", "POINTS", scene.spots); view.put("path", "LINE_STRIP", shots.flatMap(s => [...s.eye, ...ACCENT])); }
     if (view) note("");
     if (!still) player.video.play().catch(() => {});
   } catch (e) { if (mine === wanted) note("This scene did not load. Choose it again to retry."); }

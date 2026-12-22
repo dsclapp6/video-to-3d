@@ -23,6 +23,7 @@ figcaption { box-sizing: content-box; display: flex; justify-content: space-betw
 #built .uses { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
 .plain { color: var(--soft); font-size: 1rem; }
 .compare { max-width: 40rem; }
+.compare img { width: 100%; height: auto; }
 .compare figcaption { padding: .4rem 0 0; }
 .tall { grid-template-columns: calc((100% - 1.25rem) * var(--shape) / (var(--shape) + 1.2)) 1fr; width: min(100%, (100svh - 21.5rem) * (var(--shape) + 1.2) + 1.25rem); }
 .tall .scene { grid-row: 1; }

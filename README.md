@@ -46,7 +46,7 @@ In the viewer, press **Play tour**, or drag to look and use W A S D to move. A s
 
 ### What you get
 
-`scenes/my_room/splat.ply` is the finished scene, in the common .ply format for Gaussian splats, usually 30 to 200 MB. The viewer on your Mac opens it. To share it, send that file: free viewers such as [SuperSplat](https://superspl.at/editor) open it in a browser.
+`scenes/my_room/splat.ply` is the finished scene, in the common .ply format for Gaussian splats, usually 30 to 70 MB. The viewer on your Mac opens it. To share it, send that file: free viewers such as [SuperSplat](https://superspl.at/editor) open it in a browser.
 
 ### Filming guide
 
@@ -77,9 +77,14 @@ To run it yourself, use `python3 -m http.server -d web` and open `localhost:8000
 
 | Test | Compared with | Result |
 |---|---|---|
-SCORES
+| Lounge, 441 photos | 53 photos it never saw | 24.8 dB PSNR, 0.849 SSIM (training program: 25.0) |
+| Tea trolley, 13 s | 29 frames it never saw | 30.7 dB, 0.903 (31.0) |
+| Teapots, 15 s | 29 frames it never saw | 31.0 dB, 0.907 (31.3) |
+| Concert stage, 65 s | 29 frames it never saw | 30.0 dB, 0.898 (30.8) |
 | Handheld desk video, 87 s, 640x480, default settings | 25 frames it never saw | 26.4 dB PSNR, 0.915 SSIM |
 | Same video: path of the camera | Motion capture, 22 m walk | 7.6 cm typical error, 17 cm worst |
+
+The first four rows score what the website draws, after its smaller file format. The training program's own score is in brackets. The lounge on the website was then trained once more on all of its photos, because the walk passed many places only once. That version has no score, since no photos were left to test it with.
 
 PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 25 to 30 looks good. SSIM measures whether edges and texture match, and 1 is identical. In every test the held-out frames still helped find the camera. The camera-path error is after matching scale, position and start time, which video alone can't give.
 

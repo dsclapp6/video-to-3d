@@ -3,7 +3,7 @@
 
 const VERTEX = /* glsl */`#version 300 es
 precision highp float; precision highp int;
-uniform highp sampler2D spots; uniform mat4 view; uniform vec3 lens; uniform vec2 screen; uniform float share;
+uniform highp sampler2D spots; uniform mat4 view; uniform vec3 lens; uniform vec2 screen; uniform float share, soft;
 in vec2 corner; in uint which;
 out vec2 at; out vec4 tint;
 mat3 turn(vec4 q) {
@@ -23,7 +23,7 @@ void main() {
   mat3 M = mat3(view) * turn(normalize(q)); M[0] *= b.x; M[1] *= b.y; M[2] *= b.z;
   vec3 u = f * (vec3(M[0].x, M[1].x, M[2].x) - lean.x * vec3(M[0].z, M[1].z, M[2].z));
   vec3 v = f * (vec3(M[0].y, M[1].y, M[2].y) - lean.y * vec3(M[0].z, M[1].z, M[2].z));
-  float xx = dot(u, u) + .1, xy = dot(u, v), yy = dot(v, v) + .1;
+  float xx = dot(u, u) + soft, xy = dot(u, v), yy = dot(v, v) + soft;
   float mid = (xx + yy) / 2., gap = length(vec2((xx - yy) / 2., xy)), big = sqrt(mid + gap), small = sqrt(max(mid - gap, .05));
   vec2 m = f * p.xy + lens.yz;
   if (any(greaterThan(abs(m / screen - .5), vec2(.5) + 3. * big / screen)) || big > screen.x * 2.) return;
@@ -32,7 +32,7 @@ void main() {
   gl_Position = vec4(s.x / screen.x * 2. - 1., 1. - s.y / screen.y * 2., 0, 1);
   uint c = floatBitsToUint(a.w);
   at = corner * 3.;
-  tint = vec4(float(c & 255u) / 255., float((c >> 8) & 255u) / 255., float((c >> 16) & 255u) / 255., b.w * share);
+  tint = vec4(float(c & 255u) / 170., float((c >> 8) & 255u) / 170., float((c >> 16) & 255u) / 170., b.w * share);
 }`;
 const FRAGMENT = /* glsl */`#version 300 es
 precision highp float;
@@ -82,7 +82,9 @@ export class View {
   fill(buffer, data, use = this.gl.STATIC_DRAW) { this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer); this.gl.bufferData(this.gl.ARRAY_BUFFER, data, use); }
 
   // data: 12 numbers per splat: place, color (RGB packed in 4 bytes), size, opacity, turn (a quaternion)
-  set(data) {
+  // trained: the height of the pictures it was trained on
+  set(data, trained) {
+    this.trained = trained;
     const gl = this.gl, n = this.count = data.length / 12, rows = Math.ceil(n / 1024) || 1, full = new Float32Array(rows * 3072 * 4), places = new Float32Array(n * 3);
     full.set(data);
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) places[i * 3 + k] = data[i * 12 + k];
@@ -120,7 +122,9 @@ export class View {
     const M = [T[0], T[3], T[6], 0, T[1], T[4], T[7], 0, T[2], T[5], T[8], 0, T[9], T[10], T[11], 1];
     const ready = ({ p, at }, share) => { gl.useProgram(p); gl.uniformMatrix4fv(at.view, false, M); gl.uniform3f(at.lens, zoom * h, w / 2, h / 2); gl.uniform2f(at.screen, w, h); gl.uniform1f(at.share, share); return at; };
     if (this.shown && points < 1) {
-      gl.uniform1i(ready(this.program, 1 - points).spots, 0);
+      const at = ready(this.program, 1 - points);
+      gl.uniform1i(at.spots, 0);
+      gl.uniform1f(at.soft, Math.max(.1, .3 * (h / this.trained) ** 2));   // training blurs each splat by .3 of its own pixels, squared
       gl.bindTexture(gl.TEXTURE_2D, this.texture);
       gl.bindVertexArray(this.shape);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.shown);
@@ -135,7 +139,7 @@ export class View {
 }
 
 // ---- the scene file, written by make_site.py: 16 bytes per splat, in blocks of 256 neighbors, gzipped ----
-// header: count. Then per block 6 floats (corner and size of its box). Then columns: place 3 x 2 bytes, size 3, turn 3, color 3, opacity 1.
+// header: count. Then per block 6 floats (corner and size of its box). Then columns: place 3 x 2 bytes, size 3, turn 3, color 3 (170 is full brightness, so highlights can go over it), opacity 1.
 const SMALL = -12, LARGE = 4;   // log sizes
 
 export async function unpack(response) {

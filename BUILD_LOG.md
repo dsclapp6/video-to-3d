@@ -172,6 +172,10 @@ Part of it was the file. It had room for 700,000 of the 3 million blobs, and pic
 
 The rest was one missing line in the code that draws the scene. A flat screen stretches things near its edge. The page applied that stretch to blobs far outside the picture too, where it grows without limit, so a cushion beside the camera could cover the whole view in a thin haze. Hiding everything close to the camera cleared some views and tore holes in others. Limiting the stretch to a little past the edge of the picture fixed all of them: 24.7 decibels, against 24.9 in the training program.
 
+The concert stage was still 3 decibels short. The training program softens every blob a little more than the page did, which shows when most blobs are smaller than a pixel, as they are from a drone. And a seventh of its color values were brighter than the file could hold. With both fixed the page scores 30.0, against 30.8.
+
+The lounge had one more problem. The walk passed many places only once, and every eighth photo was kept out for scoring, so playing the clip ran into smears exactly where those photos were missing. The lounge on the page is therefore trained a second time on all of its photos, after the scoring is done.
+
 ## What surprised me
 
 - More photos along the same path do not buy views from above. Photos from another height do. With 219 photos of the truck, taken from head height, the view from 50 degrees higher still falls apart.

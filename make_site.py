@@ -71,7 +71,7 @@ def pack(place, size, turn, color, opacity):
     columns = []
     for k in range(3):
         columns += [(place16[:, k] & 255).astype(np.uint8), (place16[:, k] >> 8).astype(np.uint8)]
-    for values in ((size - SMALL) / (LARGE - SMALL) * 255, (turn[:, :3] + 1) * 127.5, color * 255, opacity[:, None] * 255):
+    for values in ((size - SMALL) / (LARGE - SMALL) * 255, (turn[:, :3] + 1) * 127.5, color * 170, opacity[:, None] * 255):
         columns += list(byte(values).T)
     return gzip.compress(np.uint32(n).tobytes() + np.float32(box).tobytes() + b"".join(c.tobytes() for c in columns), 9, mtime=0)
 
@@ -85,7 +85,7 @@ def splats_from(ply, scale, limit):
     keep = np.argsort(-np.where(opacity > .02, seen, 0))[:min(limit, int((opacity > .02).sum()))]
     return [a[keep] for a in (grab("x", "y", "z") * scale, grab("scale_0", "scale_1", "scale_2") + np.log(scale),
                               grab("rot_1", "rot_2", "rot_3", "rot_0"),
-                              np.clip(.5 + .28209479 * grab("f_dc_0", "f_dc_1", "f_dc_2"), 0, 1), opacity)]
+                              np.clip(.5 + .28209479 * grab("f_dc_0", "f_dc_1", "f_dc_2"), 0, 1.5), opacity)]
 
 
 # ---------- the clip and the camera path ----------
@@ -149,7 +149,7 @@ def camera_path(rec, frames, fps, test):
     up = upright(np.array([m[0, :3] for m in poses]), np.array([-m[1, :3] for m in poses]))
     cam = next(iter(rec.cameras.values()))
     return scale, {
-        "frames": frames, "fps": fps, "aspect": round(cam.width / cam.height, 5), "lens": round(cam.focal_length_y / cam.height, 5),
+        "frames": frames, "fps": fps, "height": cam.height, "aspect": round(cam.width / cam.height, 5), "lens": round(cam.focal_length_y / cam.height, 5),
         "up": np.round(up, 5).tolist(),
         "shots": [{"frame": int(im.name[:5]), "pose": np.round([*m[:, :3].ravel(), *(m[:, 3] * scale)], 5).tolist(),
                    "depth": round(d * scale, 4), "held_out": im.name in test,
