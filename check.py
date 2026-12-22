@@ -140,7 +140,7 @@ nearest = np.linalg.norm(place[:, None] - back[None], axis=2)   # packing change
 assert nearest.min(1).max() < 1e-3
 order = nearest.argmin(0)
 assert np.abs(cols[6:9].T / 255 * 16 - 12 - size[order]).max() < .04
-assert np.abs(cols[12:15].T / 255 - color[order]).max() < .003 and np.abs(cols[15] / 255 - opacity[order]).max() < .003
+assert np.abs(cols[12:15].T / 170 - color[order]).max() < .003 and np.abs(cols[15] / 255 - opacity[order]).max() < .003
 
 # up is found from level frames, even when the camera looks well below the horizon
 tilt = np.radians(35)

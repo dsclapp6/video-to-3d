@@ -123,7 +123,7 @@ def write_clip(src, lens, straight, out, fps, crf, height=720):
                                                np.diag([W / straight.width, H / straight.height, 1]) @ matrix(straight), (W, H), cv2.CV_32FC1)
         cv2.imwrite(str(folder / f"{count:05d}.jpg"), cv2.resize(cv2.remap(frame, *maps, cv2.INTER_CUBIC), (w, h), interpolation=cv2.INTER_AREA),
                     [cv2.IMWRITE_JPEG_QUALITY, 98])
-    ffmpeg("-framerate", fps, "-i", folder / "%05d.jpg", "-c:v", "libx264", "-crf", crf, "-preset", "veryslow", "-g", 10,
+    ffmpeg("-framerate", fps, "-i", folder / "%05d.jpg", "-vf", "scale=in_range=pc:out_range=tv", "-c:v", "libx264", "-crf", crf, "-preset", "veryslow", "-g", 10,
            "-pix_fmt", "yuv420p", "-movflags", "+faststart", out)
     shutil.rmtree(folder)
     return count

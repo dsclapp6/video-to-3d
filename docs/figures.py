@@ -114,7 +114,7 @@ def growth(scene, out):
         cv2.rectangle(page, (0, 0), (215, 40), (20, 19, 17), -1)
         cv2.putText(page, f"Step {int(shot.stem):,}", (14, 28), cv2.FONT_HERSHEY_SIMPLEX, .8, (255, 255, 255), 2, cv2.LINE_AA)
         cv2.imwrite(str(part / f"{i:04d}.jpg"), page, [cv2.IMWRITE_JPEG_QUALITY, 98])
-    ffmpeg("-framerate", 20, "-i", part / "%04d.jpg", "-c:v", "libx264", "-crf", 24, "-preset", "veryslow", "-g", 10,
+    ffmpeg("-framerate", 20, "-i", part / "%04d.jpg", "-vf", "scale=in_range=pc:out_range=tv", "-c:v", "libx264", "-crf", 24, "-preset", "veryslow", "-g", 10,
            "-pix_fmt", "yuv420p", "-movflags", "+faststart", out / "growth.mp4")
     shutil.copy(part / f"{len(shots) // 3:04d}.jpg", out / "growth.jpg")
     shutil.rmtree(part)
