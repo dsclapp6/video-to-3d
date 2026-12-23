@@ -24,7 +24,7 @@ HOMES = "https://storage.googleapis.com/gresearch/refraw360/zipnerf-undistorted/
 CLIPS = {
     "home": {"photos": (HOMES + "berlin.zip", "berlin/images_2", [(1132, 1223), (1260, 1394)]), "start": "01168", "fps": 3, "crf": 33, "tall": 540, "grow": .0004,
              "room": [.1, .1, .1], "ship_all": True},
-    "trolley": {"from": (PHONE, "spectacular-rec.zip", "pixel5-table/data.mp4"), "room": [.25, .22, .1]},
+    "trolley": {"from": (PHONE, "spectacular-rec.zip", "pixel5-table/data.mp4"), "room": [.1, .15, .1]},
     "stage": {"from": (DRONE, "Main_stage_I.zip", "video.MP4"), "cut": {"speed": 3}, "crf": 33, "grow": .0004, "room": [.25, .6, .15]},
     "pots": {"from": (PHONE, "spectacular-rec.zip", "iphone-pots2/data.mov"), "room": [.15, .3, .06]},
 }

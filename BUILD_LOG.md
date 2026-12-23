@@ -178,7 +178,7 @@ The lounge had one more problem. The walk passed many places only once, and ever
 
 ### Letting go of the leash
 
-Someone who tried the new page found it hard to believe the scenes were 3D, because they could hardly move. The rule allowed 6 percent of the distance to the subject, the same in every scene. So I drew each scene from further and further off its path and looked for the point just before it broke. The stage still looks good from about half that distance above where the drone flew. The teapots break quickly below, where the camera drops under the edge of the table. Each scene now has its own limit for sideways, up and down. My first limit for looking down on the trolley was too generous. In the browser the drag stretched past it into smears, so I lowered it.
+Someone who tried the new page found it hard to believe the scenes were 3D, because they could hardly move. The rule allowed 6 percent of the distance to the subject, the same in every scene. So I drew each scene from further and further off its path and looked for the point just before it broke. The stage still looks good from about half that distance above where the drone flew. The teapots break quickly below, where the camera drops under the edge of the table. Each scene now has its own limit for sideways, up and down. My first limit for looking down on the trolley was too generous. In the browser the drag stretched past it into smears, so I lowered it, and later the sideways limit too, from 25 to 10 percent.
 
 The camera also swings off the path by itself when a scene opens, when the video is paused and when it ends.
 
