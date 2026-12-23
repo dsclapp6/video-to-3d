@@ -17,6 +17,7 @@
   <a href="https://github.com/dsclapp6/video-to-3d">Code</a>
 </div></header>
 <main id="top">
+  <div class="band">
   <div class="wrap intro">
     <h1>Video to 3D</h1>
     <p>Turns an ordinary video of a place into a 3D scene that you can move around in.</p>
@@ -36,17 +37,24 @@
       </figure>
       <div class="under">
         <div class="controls" id="controls"></div>
-        <p class="note">While the video plays, the 3D camera follows the path it was filmed along. When you drag the scene, the video jumps to the nearest filmed moment. The scenes were computed in advance.</p>
+        <p class="note">While it plays, the 3D camera follows the path it was filmed along. When you drag the scene, the left side jumps to the nearest filmed moment. A scene is only sharp near that path, so a drag stops where the filming did. The scenes were computed in advance.</p>
       </div>
     </div>
+    <div class="yours">
+      <p><strong>Have a splat scene of your own?</strong> Open a .ply or .splat file from this project or any Gaussian splatting tool, up to 4 million splats. It opens in this page and stays on your device.</p>
+      <input type="file" id="file" accept=".ply,.splat" hidden>
+      <button class="btn" type="button" id="pick">Open a scene file</button>
+      <div class="turning"><span id="own-name"></span><button class="btn" type="button" id="closer">Closer</button><button class="btn" type="button" id="farther">Farther</button><button class="btn" type="button" id="upright">Turn it upright</button></div>
+    </div>
   </section>
+  </div>
   <section id="built" class="wrap">
     <h2>How it's built</h2>
     <ol class="steps">
-      <li><img src="steps/frames.jpg" alt="Nine frames from the video, taken from different sides." loading="lazy"><h3>Pick the sharpest frames</h3><p>The video is cut into 230 short time slots, and the sharpest frame of each one is kept.</p></li>
-      <li><img src="steps/matches.jpg" alt="Two frames next to each other, with lines between the details that appear in both." loading="lazy"><h3>Find the same details again</h3><p>Small details such as corners and print are recognized in many frames. How they shift from one frame to the next shows how the camera moved.</p></li>
-      <li><img src="steps/path.jpg" alt="Thousands of colored points in the shape of the scene, with a blue line for the path of the camera." loading="lazy"><h3>Work out the camera's path</h3><p>One path of the camera and one position for every detail have to explain all the frames together. The blue line is that path.</p></li>
-      <li><video src="steps/growth.mp4" poster="steps/growth.jpg" controls muted loop playsinline preload="none" aria-label="Recording of a scene being made. Loose dots turn into a sharp picture."></video><h3>Grow the 3D scene</h3><p>Each point becomes a small, soft blob of color. The blobs are moved, resized and multiplied 30,000 times until they look like the frames. Press play to see it happen.</p></li>
+      <li><img src="steps/frames.jpg" alt="Nine frames from the video, taken from different sides." loading="lazy"><div><h3>Pick the sharpest frames</h3><p>The video is cut into 230 short time slots, and the sharpest frame of each one is kept.</p></div></li>
+      <li><img src="steps/matches.jpg" alt="Two frames next to each other, with lines between the details that appear in both." loading="lazy"><div><h3>Find the same details again</h3><p>Small details such as corners and print are recognized in many frames. How they shift from one frame to the next shows how the camera moved.</p></div></li>
+      <li><img src="steps/path.jpg" alt="Thousands of colored points in the shape of the scene, with a blue line for the path of the camera." loading="lazy"><div><h3>Work out the camera's path</h3><p>One path of the camera and one position for every detail have to explain all the frames together. The blue line is that path.</p></div></li>
+      <li><video src="steps/growth.mp4" poster="steps/growth.jpg" controls muted loop playsinline preload="none" aria-label="Recording of a scene being made. Loose dots turn into a sharp picture."></video><div><h3>Grow the 3D scene</h3><p>Each point becomes a small, soft blob of color. The blobs are moved, resized and multiplied 30,000 times until they look like the frames. Press play to see it happen.</p></div></li>
     </ol>
     <p>I wrote the frame picking, the scoring, the export for the web and everything you see on this page, including the code that draws the scene. Two open source programs do the heavy steps: COLMAP finds the camera's path, and msplat grows the blobs, a method known as Gaussian splatting. The Mac program is written in Python, and the page in plain JavaScript with WebGL.</p>
     <div class="uses">
@@ -61,7 +69,7 @@
         <ul class="plain">
           <li>One file in the common .ply format for 3D scenes, usually 30 to 70 MB.</li>
           <li>It opens in a viewer in your own browser. You can also send the file to someone, and they can open it in a free viewer such as SuperSplat.</li>
-          <li>You run the program yourself, on a Mac with Apple silicon. This page takes no uploads. <a href="https://github.com/dsclapp6/video-to-3d#try-it-on-your-own-video">Instructions are on GitHub</a>.</li>
+          <li>You run the program yourself, on a Mac with Apple silicon. This page only opens the finished file. <a href="https://github.com/dsclapp6/video-to-3d#try-it-on-your-own-video">Instructions are on GitHub</a>.</li>
         </ul></div>
     </div>
   </section>
@@ -92,6 +100,8 @@
   </section>
 </main>
 <footer><div class="wrap">
+  <h2>More projects</h2>
+  <div class="more"><a href="https://tennissim.darioushclapp.com"><img src="more/tennis.webp" alt="" width="560" height="315" loading="lazy"><span>Tennis Line Calls<small>Close bounces replayed in 3D</small></span></a><a href="https://soccermap.darioushclapp.com"><img src="more/soccer.webp" alt="" width="560" height="315" loading="lazy"><span>Soccer Map<small>Match footage seen from above</small></span></a><a href="https://crowd.darioushclapp.com"><img src="more/crowd.webp" alt="" width="560" height="315" loading="lazy"><span>Crowd Monitoring<small>One person across six cameras</small></span></a><a href="https://pulse.darioushclapp.com"><img src="more/pulse.webp" alt="" width="560" height="315" loading="lazy"><span>Webcam Pulse<small>A heartbeat read from skin color</small></span></a><a href="https://eyecursor.darioushclapp.com"><img src="more/eye.webp" alt="" width="560" height="315" loading="lazy"><span>Eye Cursor<small>Choosing buttons by looking at them</small></span></a></div>
   <nav><a href="https://darioushclapp.com">darioushclapp.com</a><a href="https://github.com/dsclapp6/video-to-3d">Code on GitHub</a><a href="licenses.txt">Licenses</a></nav>
   <p>Phone videos: Otto Seiskari and Jerry Ylilammi, <a href="https://zenodo.org/records/10848124">Smartphone Dataset</a>, CC BY-SA 4.0. Living room: Jonathan Barron and others, <a href="https://smerf-3d.github.io/">Zip-NeRF dataset</a>, CC BY 4.0, 227 photos taken one by one and shown here in a new order. Drone video: Hermann, Böhmer, Hinz and Weinmann, <a href="https://zenodo.org/records/22787920">JB3D</a>, CC BY 4.0, shown at three times its speed.</p>
 </div></footer>

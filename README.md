@@ -2,9 +2,11 @@
 
 Turns an ordinary video of a place into a 3D scene that you can move around in.
 
-<a href="https://splat.darioushclapp.com"><img src="docs/page.jpg" alt="The website. On the left a phone video of a tea trolley, on the right the 3D scene made from it, seen from the same place." width="100%"></a>
+<a href="https://splat.darioushclapp.com"><img src="docs/page.jpg" alt="The website. On the left a photo of a living room, on the right the 3D scene made from 227 such photos, seen from the same place." width="100%"></a>
 
 **Try it: [splat.darioushclapp.com](https://splat.darioushclapp.com).** The page shows four finished scenes next to the videos they were made from. Drag a scene and the video jumps to the nearest filmed moment. Play the video and the 3D camera follows the path it was filmed along.
+
+You can also open a scene file of your own in the page, a `.ply` or `.splat` of up to 4 million splats. It stays on your device.
 
 The biggest limit: a scene is only sharp close to where the camera went.
 
@@ -105,6 +107,6 @@ The [build log](BUILD_LOG.md) tells how it came together and what went wrong. An
 
 **Built on:** two libraries do the hardest steps. [COLMAP](https://colmap.github.io), through `pycolmap` (BSD), finds the camera. [msplat](https://github.com/rayanht/msplat) (Apache 2.0) trains the splats on the Mac's graphics chip. [Spark](https://sparkjs.dev) and [three.js](https://threejs.org) (both MIT, included in `viewer/vendor/`) draw the scene in the Mac viewer. The method is from [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) (Kerbl et al., 2023).
 
-**Videos:** the living room is from the [Zip-NeRF dataset](https://smerf-3d.github.io/) by Jonathan Barron and others ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The tea trolley and the teapots are from the [Smartphone Dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The concert stage is from [JB3D](https://zenodo.org/records/22787920) by Hermann, Böhmer, Hinz and Weinmann ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), sped up three times. The scenes and pictures made from the phone videos stay under CC BY-SA 4.0. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The website's typeface is Schibsted Grotesk (SIL Open Font License).
+**Videos:** the living room is from the [Zip-NeRF dataset](https://smerf-3d.github.io/) by Jonathan Barron and others ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The tea trolley and the teapots are from the [Smartphone Dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The concert stage is from [JB3D](https://zenodo.org/records/22787920) by Hermann, Böhmer, Hinz and Weinmann ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), sped up three times. The scenes and pictures made from the phone videos stay under CC BY-SA 4.0. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The website's typeface is Mona Sans (SIL Open Font License).
 
 The code is under the [MIT License](LICENSE).

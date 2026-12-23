@@ -1,4 +1,4 @@
-:root { --accent: #0b63c4; --shape: 1.3333; }
+:root { --accent: #0b63c4; --bright: #7db6ff; --wide: 125%; --shape: 1.3333; }
 
 /* the clip and its controls on the left, the scene on the right, all of it inside one laptop window */
 #clips img { width: 6.5rem; height: auto; aspect-ratio: 4 / 3; }
@@ -31,6 +31,19 @@ figcaption { box-sizing: content-box; display: flex; justify-content: space-betw
 @media (max-width: 40rem) {
   .scene figcaption { flex-wrap: wrap; gap: 0 1rem; }
   .tabs button { min-height: 2.5rem; }
-  #clips button { grid-template-columns: 1fr; width: 7rem; }
-  #clips img { width: 7rem; }
+  #clips { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  #clips button { grid-template-columns: 4.5rem 1fr; gap: .5rem; width: 100%; }
+  #clips img { width: 4.5rem; }
 }
+
+/* the visitor's own scene takes the whole width */
+.yours { display: grid; grid-template-columns: 1fr auto; gap: .75rem 1.5rem; align-items: center; padding-top: 1.5rem; color: var(--soft); }
+.yours strong { color: var(--ink); }
+.yours .turning { display: none; }
+.own .yours .turning { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.yours #own-name { margin-right: auto; }
+.own .pair { grid-template: "scene" auto / minmax(0, 1fr); }
+.own .scene { grid-area: scene; }
+.own .pair > :not(.scene), .own #show { display: none; }
+.own .scene .stage { aspect-ratio: auto; height: min(70svh, 44rem); }
+@media (max-width: 40rem) { .yours { grid-template-columns: minmax(0, 1fr); justify-items: start; } }

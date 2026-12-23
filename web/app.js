@@ -1,5 +1,6 @@
 import { makePlayer } from "./player.js";
 import { View, unpack } from "./view.js";
+import { extent, parse } from "./file.js";
 import { add, cameraOf, cross, dot, drag, filmedAt, keep, mix, nearest, poseOf, swing, unit } from "./camera.js";
 
 const SCENES = [["trolley", "Tea trolley", "filmed by phone"], ["pots", "Teapots", "filmed by phone"], ["stage", "Concert stage", "filmed by drone"], ["home", "Living room", "227 photos"]];
@@ -28,8 +29,10 @@ addEventListener("pointerdown", e => {   // any touch ends the swing, and a touc
 }, true);
 addEventListener("keydown", e => { if (/^Arrow(Left|Right)$/.test(e.key)) follow(); });
 
+let own = null;          // the visitor's own scene, seen from a camera that circles it
 async function open(name) {
   const mine = ++wanted;
+  own = null; document.body.classList.remove("own");
   for (const b of $("clips").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.name === name);
   scene = null; free = false; sway = 0;
   if (view) note("Loading the scene");
@@ -48,6 +51,33 @@ async function open(name) {
     if (view) show3D(); else if (!still) player.video.play().catch(() => {});
   } catch (e) { if (mine === wanted) note("This scene did not load. Choose it again to retry."); }
 }
+async function openFile(file) {
+  if (!file || !view) return;
+  const mine = ++wanted;
+  document.body.classList.add("own");
+  for (const b of $("clips").querySelectorAll("button")) b.setAttribute("aria-pressed", "false");
+  player.video.pause(); scene = own = null; free = false; sway = 0;
+  note(`Opening ${file.name}`);
+  try {
+    const data = parse(await file.arrayBuffer(), file.name), { middle, reach } = extent(data);
+    if (mine !== wanted) return;
+    view.set(data, 1080);
+    own = look({ target: middle, flat: [0, 0, -1], up: [0, -1, 0], turn: .5, tilt: .25, far: reach * 2.2 });
+    $("own-name").textContent = `${file.name}, ${(data.length / 12).toLocaleString("en-US")} splats`;
+    $("hint").hidden = false;
+    note("");
+  } catch (e) { if (mine === wanted) note(e.message); }
+}
+const zoom = by => { if (own) own = look({ ...own, far: own.far * by }); };
+const UPS = [[[0, -1, 0], [0, 0, -1]], [[0, 0, 1], [0, -1, 0]], [[0, 1, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, 1]], [[0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1]]];
+$("file").onchange = e => { openFile(e.target.files[0]); e.target.value = ""; };
+$("pick").onclick = () => $("file").click();
+$("closer").onclick = () => zoom(.8);
+$("farther").onclick = () => zoom(1.25);
+$("upright").onclick = () => { if (own) { const [up, flat] = UPS[(UPS.findIndex(u => u[0].join() === own.up.join()) + 1) % UPS.length]; own = look({ ...own, up, flat }); } };
+canvas.addEventListener("wheel", e => { if (own) { e.preventDefault(); zoom(Math.exp(e.deltaY * .0015)); } }, { passive: false });
+$("demo").addEventListener("dragover", e => e.preventDefault());
+$("demo").addEventListener("drop", e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
 function spread(p) { const out = new Float32Array(p.length); for (let i = 0; i < p.length; i++) out[i] = i % 6 < 3 ? p[i] : p[i] / 255; return out; }
 
 // ---- steering ----
@@ -62,6 +92,7 @@ function look(o) {
   return { ...o, cam: { eye: add(o.target, out, o.far), ahead: out.map(v => -v), up: o.up, depth: o.far } };
 }
 function steer(right, down) {
+  if (own) { $("hint").hidden = true; own = look({ ...own, turn: own.turn - right, tilt: Math.max(-1.45, Math.min(1.45, own.tilt + down)) }); return; }
   if (!scene) return;
   $("hint").hidden = true;
   if (showPoints) { outside = look({ ...outside, turn: outside.turn - right, tilt: Math.max(-.1, Math.min(1.45, outside.tilt + down)) }); return; }
@@ -91,6 +122,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (t - last) / 1000);
   last = t;
+  if (own && visible) return paint(own.cam, 1.2, 0, dt);
   if (!visible || !scene) return;
   const ease = still ? 1 : 1 - Math.exp(-dt * 12);
   let shot;
@@ -113,9 +145,12 @@ function frame(t) {
   if ($("caption").textContent !== caption) $("caption").textContent = caption;
   if (!view) return;
   if (points) view.put("camera", "LINES", outline(now));
-  const w = Math.round(canvas.clientWidth * quality), h = Math.round(canvas.clientHeight * quality), T = poseOf(cam), sum = T.map(v => v.toFixed(5)) + k;
+  paint(cam, scene.lens * (1 + .04 * free * (1 - k)), k, dt);
+}
+function paint(cam, lens, k, dt) {
+  const w = Math.round(canvas.clientWidth * quality), h = Math.round(canvas.clientHeight * quality), T = poseOf(cam), sum = T.map(v => v.toFixed(5)) + k + lens;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.dirty = true; }
-  if (view.dirty || sum !== drawn) view.draw(T, scene.lens * (1 + .04 * free * (1 - k)), k);
+  if (view.dirty || sum !== drawn) view.draw(T, lens, k);
   drawn = sum;
   slow = dt > .03 ? slow + dt : Math.max(0, slow - dt);   // too slow for a full second: draw fewer pixels
   if (slow > 1 && quality > .7) { quality *= .8; slow = 0; }

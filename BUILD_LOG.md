@@ -195,6 +195,10 @@ On views it never saw, the page scores 25.4 decibels, against 24.8 for the loung
 - More photos along the same path do not buy views from above. Photos from another height do. With 219 photos of the truck, taken from head height, the view from 50 degrees higher still falls apart.
 - With 3 or 6 photos, the hardest part often isn't the blobs. In two of the three scenes, the software usually couldn't even work out where the cameras were.
 
+## Your own scene
+
+The viewer could only show four scenes. It now opens `.ply` and `.splat` files from your device. These files don't say which way is up, so there is a button that turns the scene. `check-web.mjs` writes a small file, reads it back and compares.
+
 ## What's next
 
 - Try the website on real phones. So far it has run at phone size on a Mac, not on a phone.

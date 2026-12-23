@@ -31,3 +31,17 @@ for (const file of fs.readdirSync("web/scenes").filter(f => f.endsWith(".json"))
   const most = Math.max(...room);
   assert(off < most * 1.15 && off > most * .5 && aim < most * 75 + 5 && met.size / shots.length > .6, file);
 }
+
+// a visitor's own file: one splat written as .ply and as .splat reads back the same
+import { parse } from "./web/file.js";
+const names = ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"];
+const head = Buffer.from(`ply\nformat binary_little_endian 1.0\nelement vertex 1\n${names.map(n => `property float ${n}`).join("\n")}\nend_header\n`);
+const ply = Uint8Array.from(Buffer.concat([head, Buffer.from(Float32Array.of(1, 2, 3, 0, 0, 0, 0, ...[.1, .2, .3].map(Math.log), 2, 0, 0, 0).buffer)])).buffer;
+const splat = new ArrayBuffer(32);
+new Float32Array(splat).set([1, 2, 3, .1, .2, .3]);
+new Uint8Array(splat).set([128, 128, 128, 128, 255, 128, 128, 128], 24);
+const [a, b] = [parse(ply, "a.ply"), parse(splat, "a.splat")];
+for (const k of [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11]) assert(Math.abs(a[k] - b[k]) < .01, `number ${k}`);
+assert.throws(() => parse(ply.slice(0, -8), "a.ply"), /cut short/);
+assert.throws(() => parse(new ArrayBuffer(33), "a.splat"));
+console.log("own files: ok");

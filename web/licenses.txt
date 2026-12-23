@@ -16,8 +16,8 @@ scenes/stage (.mp4, .jpg, .bin, .json): a drone video from the JB3D dataset by H
 (https://zenodo.org/records/22787920), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: the video was
 shrunk, straightened and sped up three times. The 3D scene was made from it by this project.
 
-font.woff2: Schibsted Grotesk, SIL Open Font License 1.1. Copyright 2023 The Schibsted-Grotesk Project Authors
-(https://github.com/schibsted/schibsted-grotesk). Changed: reduced to the characters this site uses. The text of the
+font.woff2: Mona Sans, SIL Open Font License 1.1. Copyright 2022 The Mona Sans Project Authors
+(https://github.com/github/mona-sans). The Latin part, as Google Fonts serves it. The text of the
 license follows.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
