@@ -1,13 +1,14 @@
 import { makePlayer } from "./player.js";
 import { View, unpack } from "./view.js";
-import { add, cameraOf, cross, dot, drag, filmedAt, mix, nearest, poseOf, unit } from "./camera.js";
+import { add, cameraOf, cross, dot, drag, filmedAt, keep, mix, nearest, poseOf, swing, unit } from "./camera.js";
 
-const SCENES = [["trolley", "Tea trolley", "filmed by phone"], ["pots", "Teapots", "filmed by phone"], ["stage", "Concert stage", "filmed by drone"], ["lounge", "Lounge", "441 photos from one walk"]];
+const SCENES = [["trolley", "Tea trolley", "filmed by phone"], ["pots", "Teapots", "filmed by phone"], ["stage", "Concert stage", "filmed by drone"], ["home", "Living room", "227 photos"]];
 const $ = id => document.getElementById(id), canvas = $("view"), over = $("over"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ACCENT = [.1, .55, 1];
 
 let view, scene = null, wanted = 0;
 let free = false;        // true while the visitor steers, false while the camera follows the clip
+let sway = 0;            // seconds into the short swing off the filmed path that shows the scene is 3D, 0 when there is none
 let now = null, goal = null, outside = null, points = 0, showPoints = false, hurry = 0;
 try { view = new View(canvas); } catch { note("This browser cannot show 3D graphics. The clip still plays."); }
 canvas.addEventListener("webglcontextlost", () => { view = null; note("The 3D view stopped. Reload the page to start it again."); });
@@ -15,15 +16,22 @@ function note(text) { $("wait").textContent = text; $("wait").hidden = !text; }
 
 // ---- the clip ----
 const player = makePlayer({ video: $("video"), controls: $("controls"), draw: () => {} });
-const follow = () => { if (free) { free = false; hurry = 0; } };
+const follow = () => { if (free || sway) { free = false; sway = hurry = 0; } };
+const show3D = () => { if (scene && view && !still && !free && !showPoints) sway = 1e-3; };
+player.video.loop = false;   // the swing comes between two rounds
 player.video.addEventListener("play", follow);
+player.video.addEventListener("pause", () => { if (!player.video.seeking) show3D(); });
 $("controls").addEventListener("input", follow);
+addEventListener("pointerdown", e => {   // any touch ends the swing, and a touch on the scene takes over from there
+  if (!sway) return;
+  if (e.target === canvas) { free = true; goal = now; sway = 0; } else follow();
+}, true);
 addEventListener("keydown", e => { if (/^Arrow(Left|Right)$/.test(e.key)) follow(); });
 
 async function open(name) {
   const mine = ++wanted;
   for (const b of $("clips").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.name === name);
-  scene = null; free = false;
+  scene = null; free = false; sway = 0;
   if (view) note("Loading the scene");
   try {
     const got = async (path, how) => { const r = await fetch(path); if (!r.ok) throw Error(path); return how(r); };
@@ -31,14 +39,13 @@ async function open(name) {
     const [data] = await Promise.all([view && got(`scenes/${name}.bin`, unpack), player.load(`scenes/${name}.mp4`, { fps: info.fps, play: false })]);
     if (mine !== wanted) return;
     document.documentElement.style.setProperty("--shape", info.aspect);
-    $("pair").classList.toggle("tall", info.aspect < 1);   // an upright clip gets a wider 3D view, zoomed in so its sides stay where the walk filmed
     const shots = info.shots.map(s => ({ ...s, ...cameraOf(s.pose, s.depth) }));
-    scene = { ...info, filmed: name === "lounge" ? "The photos" : "The video", shots, spots: spread(info.points) };
+    scene = { ...info, filmed: name === "home" ? "The photos" : "The video", shots, spots: spread(info.points) };
     now = goal = filmedAt(shots, 0);
     outside = overview(scene);
     if (view) { view.set(data, info.height); view.put("points", "POINTS", scene.spots); view.put("path", "LINE_STRIP", shots.flatMap(s => [...s.eye, ...ACCENT])); }
     if (view) note("");
-    if (!still) player.video.play().catch(() => {});
+    if (view) show3D(); else if (!still) player.video.play().catch(() => {});
   } catch (e) { if (mine === wanted) note("This scene did not load. Choose it again to retry."); }
 }
 function spread(p) { const out = new Float32Array(p.length); for (let i = 0; i < p.length; i++) out[i] = i % 6 < 3 ? p[i] : p[i] / 255; return out; }
@@ -59,9 +66,9 @@ function steer(right, down) {
   $("hint").hidden = true;
   if (showPoints) { outside = look({ ...outside, turn: outside.turn - right, tilt: Math.max(-.1, Math.min(1.45, outside.tilt + down)) }); return; }
   if (!free) { player.video.pause(); free = true; goal = now; }
-  goal = drag(scene.shots, goal, scene.up, right, down);
+  goal = drag(scene.shots, goal, scene.up, right, down, scene.room);
 }
-const PER_PIXEL = .0045;
+const PER_PIXEL = .0045, SWAY = 6;
 let held = null;
 canvas.addEventListener("pointerdown", e => { if (e.button) return; canvas.setPointerCapture(e.pointerId); held = [e.clientX, e.clientY]; });
 canvas.addEventListener("pointermove", e => { if (!held) return; steer((e.clientX - held[0]) * PER_PIXEL, (e.clientY - held[1]) * PER_PIXEL); held = [e.clientX, e.clientY]; });
@@ -87,13 +94,16 @@ function frame(t) {
   if (!visible || !scene) return;
   const ease = still ? 1 : 1 - Math.exp(-dt * 12);
   let shot;
+  if (sway && (sway += dt) >= SWAY) { sway = 0; if (player.video.ended || !player.video.currentTime) player.video.play().catch(() => {}); }   // it was waiting for the swing, before the first round or between two
   if (free) {
+    if (!held) goal = mix(goal, keep(scene.shots, goal, scene.room), still ? 1 : 1 - Math.exp(-dt * 5));   // let go past the limit and it eases back
     now = mix(now, goal, ease);
     shot = nearest(scene.shots, now);
     if (!player.video.seeking && Math.abs(player.video.currentTime * scene.fps - shot.frame) > .9) player.seek((shot.frame + .5) / scene.fps);
   } else {
     hurry = Math.min(1, hurry + dt / .8);   // glide back to the clip, then stay locked to it
-    now = mix(now, filmedAt(scene.shots, player.time * scene.fps - .5), still ? 1 : hurry ** 3);
+    const filmed = filmedAt(scene.shots, player.time * scene.fps - .5);
+    now = mix(now, sway ? swayed(filmed) : filmed, still ? 1 : hurry ** 3);
     shot = nearest(scene.shots, now);
   }
   points += Math.sign(showPoints - points) * Math.min(Math.abs(showPoints - points), still ? 1 : dt / .9);
@@ -105,10 +115,14 @@ function frame(t) {
   if (points) view.put("camera", "LINES", outline(now));
   const w = Math.round(canvas.clientWidth * quality), h = Math.round(canvas.clientHeight * quality), T = poseOf(cam), sum = T.map(v => v.toFixed(5)) + k;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; view.dirty = true; }
-  if (view.dirty || sum !== drawn) view.draw(T, scene.lens * (1 + (.2 * (scene.aspect < 1) + .04 * free) * (1 - k)), k);
+  if (view.dirty || sum !== drawn) view.draw(T, scene.lens * (1 + .04 * free * (1 - k)), k);
   drawn = sum;
   slow = dt > .03 ? slow + dt : Math.max(0, slow - dt);   // too slow for a full second: draw fewer pixels
   if (slow > 1 && quality > .7) { quality *= .8; slow = 0; }
+}
+function swayed(cam) {   // one slow round: to one side, over the top, to the other side and back
+  const a = sway / SWAY * 2 * Math.PI, [side, high] = scene.room;
+  return keep(scene.shots, swing(cam, scene.up, side * .7 * Math.sin(a), high * .35 * (1 - Math.cos(a))), scene.room);
 }
 function outline(cam) {   // the camera as a small pyramid
   const [a, b, c, d, e, f] = poseOf(cam), size = .16, h = size / scene.lens / 2, w = h * scene.aspect;

@@ -1,5 +1,5 @@
-"""Fetch the stock clips from open datasets on zenodo.org. Single files come out of large zips without downloading the whole zip."""
-import http.client, io, shutil, ssl, tarfile, tempfile, time, urllib.request, zipfile
+"""Fetch the stock clips from open datasets. Single files come out of large zips without downloading the whole zip."""
+import http.client, io, shutil, ssl, tempfile, time, urllib.request, zipfile
 from pathlib import Path
 
 import certifi
@@ -68,17 +68,15 @@ def download(record, zip_name, member):
     return to
 
 
-def download_photos(record, tar_name, member, first, last):
-    """Photos number `first` to `last` of the folder `member` in a .tar.gz on zenodo.org, saved in data/clips/NAME"""
-    to = HERE / "data/clips" / tar_name.split(".")[0].lower()
+def download_photos(url, folder, ranges):
+    """The photos in `folder` of a zip whose numbers fall in one of the `ranges`, saved in data/clips/NAME"""
+    to = HERE / "data/clips" / Path(url).stem
     if not to.exists():
         to.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=to.parent) as part, \
-                tarfile.open(fileobj=io.BufferedReader(RemoteFile(URL.format(record, tar_name)), 4 << 20), mode="r|gz") as tar:
-            for item in tar:  # only the pixels are kept, under a name of our own
-                path = Path(item.name)
-                if item.isfile() and path.parent == Path(member) and first <= int(path.stem.split("_")[-1]) <= last:
-                    (Path(part) / path.name).write_bytes(tar.extractfile(item).read())
-            assert len(list(Path(part).iterdir())) == last - first + 1, "some photos are missing"
+        with tempfile.TemporaryDirectory(dir=to.parent) as part, zipfile.ZipFile(io.BufferedReader(RemoteFile(url), 1 << 20)) as z:
+            for item in z.infolist():
+                path = Path(item.filename)
+                if path.parent == Path(folder) and path.suffix == ".JPG" and any(a <= int(path.stem[-5:]) <= b for a, b in ranges):
+                    (Path(part) / f"{path.stem[-5:]}.jpg").write_bytes(z.read(item))
             shutil.copytree(part, to)
     return to

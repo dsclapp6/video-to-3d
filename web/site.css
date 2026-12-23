@@ -5,36 +5,29 @@
 .tabs button { min-height: 2.5rem; }
 #clips button { width: auto; grid-template-columns: auto 8rem; align-items: center; gap: .75rem; }
 .intro { padding-block: clamp(1rem, 3vh, 2.25rem) 1rem; }
-.pair { display: grid; grid-template-columns: 4fr 5fr; grid-template-rows: auto 1fr; gap: 0 1.25rem; width: min(100%, (100svh - 22rem) * 1.8 * var(--shape)); min-width: min(100%, 48rem); }
+.pair { display: grid; grid-template: "clip scene" auto "under scene" 1fr / 4fr 5fr; gap: 0 1.25rem; }
 .pair .stage { aspect-ratio: var(--shape); }
 .pair .stage > * { width: 100%; height: 100%; }
-.scene { grid-column: 2; grid-row: 1 / 3; }
-.scene .stage { cursor: grab; touch-action: pan-y; }
+.under { grid-area: under; }
+.scene { grid-area: scene; }
+.scene .stage { aspect-ratio: max(1.4, var(--shape)); cursor: grab; touch-action: pan-y; }
 .scene .stage:active { cursor: grabbing; }
 #hint { position: absolute; left: 0; bottom: 0; width: auto; height: auto; padding: .4rem .75rem; background: rgb(17 19 20 / .8); color: #fff; font-size: .9375rem; pointer-events: none; }
 section { grid-template-columns: minmax(0, 1fr); }
 figure { margin: 0; min-width: 0; }
 figcaption { box-sizing: content-box; display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.75rem; font-size: .9375rem; color: var(--soft); padding-bottom: .4rem; }
-.under { align-self: start; }
 .under .controls { border: 0; padding-block: .5rem; gap: .5rem .75rem; }
 .under .controls .btn { min-width: 5rem; }
-.note { padding-top: .75rem; color: var(--soft); font-size: .9375rem; }
+.under .controls input { flex-basis: 5rem; }
+.under .controls .time { min-width: 0; }
+.note { padding-top: .25rem; color: var(--soft); font-size: .9375rem; }
 .steps video { width: 100%; aspect-ratio: 16 / 10; background: var(--stage); }
 #built .uses { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
 .plain { color: var(--soft); font-size: 1rem; }
 .compare { max-width: 40rem; }
 .compare img { width: 100%; height: auto; }
 .compare figcaption { padding: .4rem 0 0; }
-.tall { grid-template-columns: calc((100% - 1.25rem) * var(--shape) / (var(--shape) + 1.2)) 1fr; width: min(100%, (100svh - 21.5rem) * (var(--shape) + 1.2) + 1.25rem); }
-.tall .scene { grid-row: 1; }
-.tall .scene .stage { aspect-ratio: 1.2; }
-.tall .under { grid-column: 1 / 3; }
-@media (max-width: 48rem) {
-  .pair { display: grid; grid-template-columns: 1fr; min-width: 0; width: 100%; gap: .75rem; }
-  .scene, .tall .scene { grid-column: 1; grid-row: 2; }
-  .tall .under { grid-column: 1; }
-  .tall figure:first-child .stage { width: 60%; margin-inline: auto; }
-}
+@media (max-width: 48rem) { .pair { grid-template: "scene" auto "clip" auto "under" auto / minmax(0, 1fr); gap: .75rem; } }
 @media (max-width: 40rem) {
   .scene figcaption { flex-wrap: wrap; gap: 0 1rem; }
   .tabs button { min-height: 2.5rem; }

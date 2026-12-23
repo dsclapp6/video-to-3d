@@ -29,10 +29,10 @@ export function filmedAt(shots, frame) {
 const apart = (a, b) => { const d = add(a.eye, b.eye, -1); return dot(d, d) / .01 + (1 - dot(a.ahead, b.ahead)) / .0097; };
 export const nearest = (shots, cam) => shots.reduce((best, s) => { const d = apart(cam, s); return d < best.d ? { d, s } : best; }, { d: Infinity }).s;
 
-// The scene is only sharp where it was filmed, so every view is pulled back to the filmed views around it. The pull is
-// nothing close by and grows until the camera slides along the edge.
-const ROOM = .06, TURN = .07;   // how far a view may leave the average of its filmed neighbors: in depths, and in radians
-export function keep(shots, cam) {
+// The scene is only sharp near where it was filmed, so every scene has a limit: how far a view may go from the filmed views
+// around it, in depths, as [sideways, up, down]. Inside it nothing is held back. Outside, a view keeps `give` times the limit
+// at most, and less of every further step, so a drag stretches. With give 0 it comes back to the edge.
+export function keep(shots, cam, room, give = 0) {
   const far = shots.map(s => apart(cam, s)), least = Math.min(...far), sum = { eye: [0, 0, 0], ahead: [0, 0, 0], up: [0, 0, 0], depth: 0 };
   let all = 0;
   shots.forEach((s, i) => {
@@ -40,9 +40,13 @@ export function keep(shots, cam) {
     for (const k of ["eye", "ahead", "up"]) sum[k] = add(sum[k], s[k], w);
     sum.depth += s.depth * w; all += w;
   });
-  const eye = sum.eye.map(v => v / all), ahead = unit(sum.ahead), off = add(cam.eye, eye, -1), aim = add(cam.ahead, ahead, -1);
-  const soft = (v, most) => { const l = Math.hypot(...v); return l ? most * Math.tanh(l / most) / l : 1; };
-  return { eye: add(eye, off, soft(off, ROOM)), ahead: unit(add(ahead, aim, soft(aim, TURN))), up: unit(sum.up), depth: sum.depth / all };
+  const eye = sum.eye.map(v => v / all), ahead = unit(sum.ahead), up = unit(sum.up);
+  const held = (v, rise) => {
+    const l = Math.hypot(rise / (rise > 0 ? room[1] : room[2]), Math.sqrt(Math.max(0, dot(v, v) - rise * rise)) / room[0]);
+    return l > 1 ? (1 + (give && give * Math.tanh((l - 1) / give))) / l : 1;
+  };
+  const off = add(cam.eye, eye, -1), aim = add(cam.ahead, ahead, -1);
+  return { eye: add(eye, off, held(off, dot(off, up))), ahead: unit(add(ahead, aim, held(aim, -dot(aim, up)))), up, depth: sum.depth / all };   // a view from higher up looks further down
 }
 
 // Swing around the subject: right and down are angles
@@ -53,8 +57,8 @@ export function swing(cam, up, right, down) {
   return { ...cam, eye, ahead };
 }
 // The same, staying where it was filmed. Small steps, so a fast drag follows the path instead of cutting across it.
-export function drag(shots, cam, up, right, down) {
+export function drag(shots, cam, up, right, down, room) {
   const n = Math.max(1, Math.ceil(Math.hypot(right, down) / .02));
-  for (let i = 0; i < n; i++) cam = keep(shots, swing(cam, up, right / n, down / n));
+  for (let i = 0; i < n; i++) cam = keep(shots, swing(cam, up, right / n, down / n), room, .35);
   return cam;
 }

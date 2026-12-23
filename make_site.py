@@ -18,12 +18,15 @@ from splat import HERE, load_rgb, poses_of, prepare, psnr, read_video, read_phot
 OUT = HERE / "web/scenes"
 PHONE = "10848124"  # Seiskari and Ylilammi, Gaussian Splatting on the Move - Smartphone Dataset, CC BY-SA 4.0
 DRONE = "22787920"  # Hermann, Boehmer, Hinz and Weinmann, JB3D, CC BY 4.0
-ROOMS = "10230733"  # Ren and others, MuSHRoom, CC BY 4.0
+HOMES = "https://storage.googleapis.com/gresearch/refraw360/zipnerf-undistorted/"  # Barron and others, Zip-NeRF, CC BY 4.0
+# room: how far the page lets a visitor go from the filmed path, sideways, up and down, as a share of the distance to the subject.
+# Picked by looking at every scene from further and further away.
 CLIPS = {
-    "lounge": {"photos": (ROOMS, "olohuone_iphone.tar.gz", "room_datasets/olohuone/iphone/long_capture/images", 410, 850), "fps": 8, "crf": 28, "grow": .0006, "ship_all": True},
-    "trolley": {"from": (PHONE, "spectacular-rec.zip", "pixel5-table/data.mp4")},
-    "stage": {"from": (DRONE, "Main_stage_I.zip", "video.MP4"), "cut": {"speed": 3}, "crf": 32, "grow": .0004},
-    "pots": {"from": (PHONE, "spectacular-rec.zip", "iphone-pots2/data.mov")},
+    "home": {"photos": (HOMES + "berlin.zip", "berlin/images_2", [(1132, 1223), (1260, 1394)]), "start": "01168", "fps": 3, "crf": 26, "tall": 600, "grow": .0004,
+             "room": [.2, .2, .2], "ship_all": True},
+    "trolley": {"from": (PHONE, "spectacular-rec.zip", "pixel5-table/data.mp4"), "room": [.25, .35, .1]},
+    "stage": {"from": (DRONE, "Main_stage_I.zip", "video.MP4"), "cut": {"speed": 3}, "crf": 33, "grow": .0004, "room": [.25, .6, .15]},
+    "pots": {"from": (PHONE, "spectacular-rec.zip", "iphone-pots2/data.mov"), "room": [.15, .3, .06]},
 }
 GROWTH = sorted({int(v) for v in np.geomspace(1, 3000, 130)}) + list(range(6000, 30001, 3000))  # training steps to photograph
 SMALL, LARGE = -12, 4  # log sizes, as in web/view.js
@@ -108,13 +111,13 @@ def matrix(cam):
     return np.array([[cam.focal_length_x, 0, cam.principal_point_x], [0, cam.focal_length_y, cam.principal_point_y], [0, 0, 1]])
 
 
-def write_clip(src, lens, straight, out, fps, crf, height=720):
+def write_clip(pictures, lens, straight, out, fps, crf, height=720):
     """The clip through the same straightened lens as the scene, shrunk, and with a key frame every 10 so it seeks fast"""
     h, w = height, round(height * straight.width / straight.height / 2) * 2
     maps, folder = None, out.with_suffix("")
     folder.mkdir(exist_ok=True)
     count = 0
-    for count, (_, frame) in enumerate(((0, read_photo(p)) for p in sorted(src.iterdir())) if src.is_dir() else read_video(src), 1):
+    for count, frame in enumerate(pictures, 1):
         if maps is None:
             H, W = frame.shape[:2]
             assert lens.model.name == "SIMPLE_RADIAL", lens.model
@@ -123,7 +126,7 @@ def write_clip(src, lens, straight, out, fps, crf, height=720):
                                                np.diag([W / straight.width, H / straight.height, 1]) @ matrix(straight), (W, H), cv2.CV_32FC1)
         cv2.imwrite(str(folder / f"{count:05d}.jpg"), cv2.resize(cv2.remap(frame, *maps, cv2.INTER_CUBIC), (w, h), interpolation=cv2.INTER_AREA),
                     [cv2.IMWRITE_JPEG_QUALITY, 98])
-    ffmpeg("-framerate", fps, "-i", folder / "%05d.jpg", "-vf", "scale=in_range=pc:out_range=tv", "-c:v", "libx264", "-crf", crf, "-preset", "veryslow", "-g", 10,
+    ffmpeg("-framerate", fps, "-i", folder / "%05d.jpg", "-vf", "scale=in_range=pc:out_range=tv", "-c:v", "libx264", "-crf", crf, "-preset", "veryslow", "-r", max(fps, 12), "-g", 8,
            "-pix_fmt", "yuv420p", "-movflags", "+faststart", out)
     shutil.rmtree(folder)
     return count
@@ -137,9 +140,37 @@ def upright(right, up):
     return axes[:, 0] * np.sign(axes[:, 0] @ mean)
 
 
-def camera_path(rec, frames, fps, test):
+def tour(rec, start):
+    """Names of photos that were taken one by one, in an order that moves smoothly from one to the next"""
+    images = [rec.images[i] for i in rec.reg_image_ids()]
+    poses = np.array([im.cam_from_world().matrix() for im in images])
+    eyes = -np.einsum("nji,nj->ni", poses[:, :, :3], poses[:, :, 3])
+    depth = np.median([(im.cam_from_world() * rec.points3D[p.point3D_id].xyz)[2] for im in images for p in im.get_observation_points2D()[::20]])
+    # a tenth of the distance to the scene counts as much as a turn of 6 degrees
+    place = np.hstack([eyes / depth * 10, poses[:, 1, :3] * 10, poses[:, 2, :3] * 10])
+    return [images[i].name for i in shortest(np.linalg.norm(place[:, None] - place[None], axis=2), [im.name for im in images].index(start))]
+
+
+def shortest(far, start):
+    """A short way past every point, from `start`: always on to the nearest one, then turn stretches around while that helps"""
+    order, left = [start], set(range(len(far))) - {start}
+    while left:
+        order.append(min(left, key=lambda j: far[order[-1], j]))
+        left.remove(order[-1])
+    better = True
+    while better:
+        better = False
+        for i in range(1, len(order) - 1):
+            for j in range(i + 1, len(order)):
+                a, b, c, d = order[i - 1], order[i], order[j], order[j + 1] if j + 1 < len(order) else None
+                if far[a, c] + (0 if d is None else far[b, d]) < far[a, b] + (0 if d is None else far[c, d]) - 1e-9:
+                    order[i:j + 1], better = order[i:j + 1][::-1], True
+    return order
+
+
+def camera_path(rec, number_of, frames, fps, test):
     """What the page needs to know about the filming, with the usual distance to the scene as the unit of length"""
-    images = sorted((rec.images[i] for i in rec.reg_image_ids()), key=lambda im: im.name)
+    images = sorted((rec.images[i] for i in rec.reg_image_ids()), key=lambda im: number_of(im.name))
     depths = [float(np.median([(im.cam_from_world() * rec.points3D[p.point3D_id].xyz)[2] for p in im.get_observation_points2D()]))
               for im in images]
     scale = 1 / float(np.median(depths))
@@ -151,7 +182,7 @@ def camera_path(rec, frames, fps, test):
     return scale, {
         "frames": frames, "fps": fps, "height": cam.height, "aspect": round(cam.width / cam.height, 5), "lens": round(cam.focal_length_y / cam.height, 5),
         "up": np.round(up, 5).tolist(),
-        "shots": [{"frame": int(im.name[:5]), "pose": np.round([*m[:, :3].ravel(), *(m[:, 3] * scale)], 5).tolist(),
+        "shots": [{"frame": number_of(im.name), "pose": np.round([*m[:, :3].ravel(), *(m[:, 3] * scale)], 5).tolist(),
                    "depth": round(d * scale, 4), "held_out": im.name in test,
                    "sees": sorted(number[p.point3D_id] for p in im.get_observation_points2D() if p.point3D_id in number)}
                   for im, m, d in zip(images, poses, depths)],
@@ -165,7 +196,7 @@ def build(name, iters, frames, size, limit):
     fps = clip.get("fps", 30)
     if "cut" in clip:
         src = cut(src, HERE / "data/site" / f"{name}.mp4", **clip["cut"])
-    prepare(src, scene, frames, size, in_order=True)
+    prepare(src, scene, frames, size, in_order="photos" not in clip)
     rec = pycolmap.Reconstruction(scene / "dense/sparse")
     poses = poses_of(rec)
     train_names, test_names = split(poses)
@@ -192,7 +223,7 @@ def build(name, iters, frames, size, limit):
         p, s = np.mean(scores, 0)
         (scene / "metrics.json").write_text(json.dumps({"psnr": p, "ssim": s, "splats": trainer.splat_count, "train": len(train_names),
                                                         "held_out": len(test_names), "iters": iters, "size": size}))
-    if clip.get("ship_all"):  # the scene is scored as above, then made again from every photo, because the walk passes most places once
+    if clip.get("ship_all"):  # the scene is scored as above, then made again from every photo
         if not (scene / "all.ply").exists():
             write_training_set(scene / "dense", sorted(poses), scene / "train")
             train(scene / "train", iters, sh_degree=1, sh_degree_interval=10**8, densify_grad_thresh=clip.get("grow", .0002)).export_ply(str(scene / "all.ply"))
@@ -200,12 +231,18 @@ def build(name, iters, frames, size, limit):
     metrics = json.loads((scene / "metrics.json").read_text())
     OUT.mkdir(exist_ok=True)
     lens = next(iter(pycolmap.Reconstruction(scene / "sfm/best").cameras.values()))
-    count = write_clip(src, lens, next(iter(rec.cameras.values())), OUT / f"{name}.mp4", fps, clip.get("crf", 25))
+    if "photos" in clip:
+        photos = sorted(src.iterdir())
+        order = tour(rec, f"{[p.stem for p in photos].index(clip['start']):05d}.jpg")
+        pictures, number_of = (read_photo(photos[int(n[:5])]) for n in order), order.index
+    else:
+        pictures, number_of = (frame for _, frame in read_video(src)), lambda n: int(n[:5])
+    count = write_clip(pictures, lens, next(iter(rec.cameras.values())), OUT / f"{name}.mp4", fps, clip.get("crf", 25), clip.get("tall", 720))
     ffmpeg("-ss", count / 2 / fps, "-i", OUT / f"{name}.mp4", "-frames:v", 1, "-vf", "crop='min(iw,ih*4/3)':ih,scale=320:240", "-q:v", 4, OUT / f"{name}.jpg")
-    scale, path = camera_path(rec, count, fps, set(test_names))
+    scale, path = camera_path(rec, number_of, count, fps, set(test_names))
     packed = splats_from(ply, scale, limit)
     (OUT / f"{name}.bin").write_bytes(pack(*packed))
-    path |= {"psnr": round(metrics["psnr"], 1), "ssim": round(metrics["ssim"], 3), "splats": len(packed[0])}
+    path |= {"room": clip["room"], "psnr": round(metrics["psnr"], 1), "ssim": round(metrics["ssim"], 3), "splats": len(packed[0])}
     (OUT / f"{name}.json").write_text(json.dumps(path, separators=(",", ":")))
     print(f"{name}: {len(path['shots'])} of {len(list((scene / 'frames').iterdir()))} frames placed, {len(packed[0]):,} of {metrics['splats']:,} splats, "
           f"{path['psnr']} dB on {len(test_names)} unseen frames, {(OUT / f'{name}.bin').stat().st_size / 1e6:.1f} MB", flush=True)
