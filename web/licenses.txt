@@ -1,9 +1,9 @@
 Video to 3D. The code of this site is MIT licensed (https://github.com/dsclapp6/video-to-3d), apart from these files.
 
-scenes/lounge (.mp4, .jpg, .bin, .json): photos from "iPhone dataset (Basic Data)" of MuSHRoom by Xuqian Ren and others
-(https://zenodo.org/records/10230733), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: photos 410 to
-850 of the room "olohuone" were shrunk, straightened and joined into a video. The 3D scene was made from them by this
-project.
+scenes/home (.mp4, .jpg, .bin, .json): photos from the scene "berlin" of the Zip-NeRF dataset by Jonathan T. Barron, Ben
+Mildenhall, Dor Verbin, Pratul P. Srinivasan and Peter Hedman (https://smerf-3d.github.io/), CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changed: 227 photos of the living room were shrunk, straightened, put in a
+new order and joined into a video. The 3D scene was made from them by this project.
 
 scenes/trolley (the same four files) and the pictures in steps/: a clip filmed on a Pixel 5, and
 scenes/pots (the same four files): a clip filmed on an iPhone. Both are from "Gaussian Splatting on the Move -

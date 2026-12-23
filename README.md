@@ -64,10 +64,11 @@ If part of a video can't be lined up, the program names the seconds to film agai
 
 - **One color per splat.** The scenes on the page are trained without the extra data that lets shine change as you move. That makes the files several times smaller.
 - **One lens for both pictures.** The clip is straightened with the lens that was worked out in step 3, so the clip and the scene line up exactly.
-- **Fewer comparisons.** These clips are one continuous shot each, so a frame is compared with its neighbors, and every fifth frame with every other fifth one, which still notices when the camera returns to a place.
-- **The camera stays where it was filmed.** Every view is pulled back to the filmed views around it. `check-web.mjs` drags in every direction from many places in every scene and measures how far a view can get from a filmed one.
+- **Fewer comparisons.** The three videos are one continuous shot each, so a frame is compared with its neighbors, and every fifth frame with every other fifth one, which still notices when the camera returns to a place.
+- **The camera stays near where it was filmed.** Every scene has its own limit for how far a view may go sideways, up and down from the filmed ones. I picked the limits by looking at each scene from further and further away. A drag past the limit stretches and springs back. `check-web.mjs` drags in every direction from many places in every scene and measures how far a view can get from a filmed one.
+- **A swing shows the depth.** When a scene opens, when the video is paused and when it ends, the camera swings a little off the filmed path. It stops at a touch, and it stays off for people who ask their system for less motion.
 
-**The lounge is a photo sequence.** A phone app took these 441 photos during one walk through the room, and no video of it was published. All of them were used, and the page plays them at 8 a second.
+**The living room is a set of photos.** They were taken one by one from all over the room, and there is no video of it. `make_site.py` uses 227 of them and puts them in an order that moves smoothly from each one to the next. The page plays them at 3 a second.
 
 **How the clips were chosen.** They had to have a license that allows republishing, differ from each other, and be filmed by someone who moves around the subject. I left out clips with blurry or sideways footage and one that shows a Wi-Fi password. So these scenes show what the program does with good footage. The desk video in the table below is an older, harder test.
 
@@ -77,14 +78,14 @@ To run it yourself, use `python3 -m http.server -d web` and open `localhost:8000
 
 | Test | Compared with | Result |
 |---|---|---|
-| Lounge, 441 photos | 53 photos it never saw | 24.8 dB PSNR, 0.849 SSIM (training program: 25.0) |
+| Living room, 227 photos | 29 photos it never saw | 25.4 dB PSNR, 0.858 SSIM (training program: 25.5) |
 | Tea trolley, 13 s | 29 frames it never saw | 30.7 dB, 0.903 (31.0) |
 | Teapots, 15 s | 29 frames it never saw | 31.0 dB, 0.907 (31.3) |
 | Concert stage, 65 s | 29 frames it never saw | 30.0 dB, 0.898 (30.8) |
 | Handheld desk video, 87 s, 640x480, default settings | 25 frames it never saw | 26.4 dB PSNR, 0.915 SSIM |
 | Same video: path of the camera | Motion capture, 22 m walk | 7.6 cm typical error, 17 cm worst |
 
-The first four rows score what the website draws, after its smaller file format. The training program's own score is in brackets. The lounge on the website was then trained once more on all of its photos, because the walk passed many places only once. That version has no score, since no photos were left to test it with.
+The first four rows score what the website draws, after its smaller file format. The training program's own score is in brackets. The living room on the website was then trained once more on all of its photos, because many places are in only a few of them. That version has no score, since no photos were left to test it with.
 
 PSNR measures how far off the colors are, in decibels. Below 20 looks wrong and 25 to 30 looks good. SSIM measures whether edges and texture match, and 1 is identical. In every test the held-out frames still helped find the camera. The camera-path error is after matching scale, position and start time, which video alone can't give.
 
@@ -104,6 +105,6 @@ The [build log](BUILD_LOG.md) tells how it came together and what went wrong. An
 
 **Built on:** two libraries do the hardest steps. [COLMAP](https://colmap.github.io), through `pycolmap` (BSD), finds the camera. [msplat](https://github.com/rayanht/msplat) (Apache 2.0) trains the splats on the Mac's graphics chip. [Spark](https://sparkjs.dev) and [three.js](https://threejs.org) (both MIT, included in `viewer/vendor/`) draw the scene in the Mac viewer. The method is from [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) (Kerbl et al., 2023).
 
-**Videos:** the lounge is from [MuSHRoom](https://zenodo.org/records/10230733) by Xuqian Ren and others ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The tea trolley and the teapots are from the [Smartphone Dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The concert stage is from [JB3D](https://zenodo.org/records/22787920) by Hermann, Böhmer, Hinz and Weinmann ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), sped up three times. The scenes and pictures made from the phone videos stay under CC BY-SA 4.0. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The website's typeface is Schibsted Grotesk (SIL Open Font License).
+**Videos:** the living room is from the [Zip-NeRF dataset](https://smerf-3d.github.io/) by Jonathan Barron and others ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The tea trolley and the teapots are from the [Smartphone Dataset](https://zenodo.org/records/10848124) by Otto Seiskari and Jerry Ylilammi ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The concert stage is from [JB3D](https://zenodo.org/records/22787920) by Hermann, Böhmer, Hinz and Weinmann ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), sped up three times. The scenes and pictures made from the phone videos stay under CC BY-SA 4.0. The desk video is from the [TUM RGB-D benchmark](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) (CC BY 4.0). The website's typeface is Schibsted Grotesk (SIL Open Font License).
 
 The code is under the [MIT License](LICENSE).

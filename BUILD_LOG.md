@@ -176,6 +176,20 @@ The concert stage was still 3 decibels short. The training program softens every
 
 The lounge had one more problem. The walk passed many places only once, and every eighth photo was kept out for scoring, so playing the clip ran into smears exactly where those photos were missing. The lounge on the page is therefore trained a second time on all of its photos, after the scoring is done.
 
+### Letting go of the leash
+
+Someone who tried the new page found it hard to believe the scenes were 3D, because they could hardly move. The rule allowed 6 percent of the distance to the subject, the same in every scene. So I drew each scene from further and further off its path and looked for the point just before it broke. The stage still looks good from about half that distance above where the drone flew. The teapots break quickly below, where the camera drops under the edge of the table. Each scene now has its own limit for sideways, up and down. My first limit for looking down on the trolley was too generous. In the browser the drag stretched past it into smears, so I lowered it.
+
+The camera also swings off the path by itself when a scene opens, when the video is paused and when it ends.
+
+### A better room
+
+The lounge was the weakest scene, with a milky floor and smeared edges. I looked for another real home with a license that allows republishing, and found four in the dataset made for the Zip-NeRF paper. The living room of the flat in Berlin has shelves full of books, plants and a bicycle on the wall.
+
+Its photos were taken one by one, and neighbors in the list often look in different directions. Played in that order they jump around. The program now sorts them by where the camera stood and where it pointed, so the clip moves through the room. Finding the cameras took 1 hour and 48 minutes, because without a filmed path every photo has to be compared with every other one.
+
+On views it never saw, the page scores 25.4 decibels, against 24.8 for the lounge. The scores come from different rooms, so they say little about each other. The difference is plain to see, though, and the lounge is gone.
+
 ## What surprised me
 
 - More photos along the same path do not buy views from above. Photos from another height do. With 219 photos of the truck, taken from head height, the view from 50 degrees higher still falls apart.

@@ -2,7 +2,7 @@
 
 For every clip in CLIPS this finds the camera path, trains the scene, scores it on frames it never trained on, and writes
 web/scenes/NAME.bin (the splats), NAME.json (camera path, points, scores), NAME.mp4 (the clip) and NAME.jpg (its thumbnail).
-Clips are downloaded when missing. Took 15 to 70 minutes a scene on an M4 Pro.
+Clips are downloaded when missing. Took 15 to 70 minutes a video on an M4 Pro, and more than two hours for the photos.
 """
 import argparse, gzip, json, shutil, subprocess
 from pathlib import Path
@@ -22,9 +22,9 @@ HOMES = "https://storage.googleapis.com/gresearch/refraw360/zipnerf-undistorted/
 # room: how far the page lets a visitor go from the filmed path, sideways, up and down, as a share of the distance to the subject.
 # Picked by looking at every scene from further and further away.
 CLIPS = {
-    "home": {"photos": (HOMES + "berlin.zip", "berlin/images_2", [(1132, 1223), (1260, 1394)]), "start": "01168", "fps": 3, "crf": 26, "tall": 600, "grow": .0004,
-             "room": [.2, .2, .2], "ship_all": True},
-    "trolley": {"from": (PHONE, "spectacular-rec.zip", "pixel5-table/data.mp4"), "room": [.25, .35, .1]},
+    "home": {"photos": (HOMES + "berlin.zip", "berlin/images_2", [(1132, 1223), (1260, 1394)]), "start": "01168", "fps": 3, "crf": 33, "tall": 540, "grow": .0004,
+             "room": [.1, .1, .1], "ship_all": True},
+    "trolley": {"from": (PHONE, "spectacular-rec.zip", "pixel5-table/data.mp4"), "room": [.25, .22, .1]},
     "stage": {"from": (DRONE, "Main_stage_I.zip", "video.MP4"), "cut": {"speed": 3}, "crf": 33, "grow": .0004, "room": [.25, .6, .15]},
     "pots": {"from": (PHONE, "spectacular-rec.zip", "iphone-pots2/data.mov"), "room": [.15, .3, .06]},
 }
@@ -112,7 +112,7 @@ def matrix(cam):
 
 
 def write_clip(pictures, lens, straight, out, fps, crf, height=720):
-    """The clip through the same straightened lens as the scene, shrunk, and with a key frame every 10 so it seeks fast"""
+    """The clip through the same straightened lens as the scene, shrunk, and with a key frame every 8 so it seeks fast"""
     h, w = height, round(height * straight.width / straight.height / 2) * 2
     maps, folder = None, out.with_suffix("")
     folder.mkdir(exist_ok=True)
